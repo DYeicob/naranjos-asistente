@@ -1,0 +1,225 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Console front end: read a line, ask the agent, print the answer."""
+
+from __future__ import annotations
+
+import argparse
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, Protocol
+
+from asistente import __version__, models
+from asistente.actionlog import ActionLog
+from asistente.agent import Agent
+from asistente.config import Config, ConfigError, get_api_key, load_config
+from asistente.confirm import Confirmer
+from asistente.enroll import run_enroll
+from asistente.listen import run_listen
+from asistente.llm import ChatClient
+from asistente.models import ModelError
+from asistente.paths import data_dir
+from asistente.server import LocalServer, ModelMissingError, ServerError
+from asistente.tools import Registry, abrir_web, hora, tiempo
+from asistente.voice_cli import (
+    PROFILE_FILE,
+    VoiceDeps,
+    ask_yes,
+    build_enroll_deps,
+    build_voice_deps,
+    run_voice,
+)
+
+_EXIT_WORDS = {"salir", "adios", "adiós"}
+
+
+class ChatLike(Protocol):
+    def chat(
+        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]
+    ) -> dict[str, Any]: ...
+
+
+def main(
+    argv: list[str] | None = None,
+    input_fn: Callable[[str], str] = input,
+    print_fn: Callable[[str], None] = print,
+    client: ChatLike | None = None,
+    voice_deps: VoiceDeps | None = None,
+    server: Any = None,
+) -> int:
+    parser = argparse.ArgumentParser(
+        description="Asistente de voz local: texto por defecto, voz con --voz o --escucha."
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    parser.add_argument("--config", type=Path, help="ruta de config.toml")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--voz", action="store_true", help="hablar con el micrófono (Enter)")
+    mode.add_argument(
+        "--escucha",
+        action="store_true",
+        help="manos libres: despierta con la palabra de activación",
+    )
+    mode.add_argument(
+        "--alta-voz", action="store_true", help="registrar tu voz para confirmar acciones por voz"
+    )
+    args = parser.parse_args(argv)
+
+    try:
+        cfg = load_config(args.config)
+    except ConfigError as exc:
+        print_fn(str(exc))
+        return 2
+
+    if args.alta_voz:
+        enroll_deps = build_enroll_deps(cfg, input_fn, print_fn)
+        if enroll_deps is None:
+            return 2
+        mic, embedder = enroll_deps
+        return run_enroll(mic, embedder, data_dir() / PROFILE_FILE, input_fn, print_fn)
+
+    if client is None:
+        api_key = None
+        if cfg.backend == "openrouter":
+            api_key = get_api_key()
+            if api_key is None:
+                print_fn(
+                    "Falta la clave de OpenRouter. Guárdala en el llavero del sistema: "
+                    "keyring set asistente openrouter"
+                )
+                return 2
+        client = ChatClient(cfg.base_url, cfg.model, api_key)
+        if server is None:
+            server = make_server(cfg)
+
+    try:
+        if server is not None:
+            print_fn("Comprobando el modelo local…")
+            try:
+                started = _start_server(server, cfg, input_fn, print_fn)
+            except KeyboardInterrupt:
+                print_fn("Cancelado.")
+                return 0
+            if started is None:
+                return 2
+            if not started:
+                print_fn("Uso el servidor del modelo que ya estaba en marcha.")
+        mode = "escucha" if args.escucha else "voz" if args.voz else "texto"
+        return _run(cfg, mode, client, input_fn, print_fn, voice_deps)
+    finally:
+        if server is not None:
+            server.stop()
+
+
+def _start_server(
+    server: Any, cfg: Config, input_fn: Callable[[str], str], print_fn: Callable[[str], None]
+) -> bool | None:
+    """Start the server, offering to download the default model first. None on failure."""
+    try:
+        return server.ensure_running()
+    except ModelMissingError as exc:
+        models_dir = data_dir() / "models"
+        if cfg.servidor.model_path != models.llm_path(models_dir):
+            print_fn(str(exc))
+            return None
+    except ServerError as exc:
+        print_fn(str(exc))
+        return None
+    print_fn("Me falta el modelo de lenguaje. " + models.describe_download("llm", ""))
+    if not ask_yes(input_fn):
+        print_fn("Sin el modelo no puedo contestar. Vuelve a abrirme cuando quieras bajarlo.")
+        return None
+    try:
+        models.ensure_llm(models_dir, progress=_progress_printer(print_fn))
+    except ModelError as exc:
+        print_fn(str(exc))
+        print_fn("Si vuelves a abrirme, la descarga continuará donde se quedó.")
+        return None
+    except KeyboardInterrupt:
+        print_fn("Descarga pausada: si vuelves a abrirme, continuará donde se quedó.")
+        raise
+    try:
+        return server.ensure_running()
+    except ServerError as exc:
+        print_fn(str(exc))
+        return None
+
+
+def _progress_printer(print_fn: Callable[[str], None]) -> Callable[[int, int], None]:
+    """Print the download progress every 5 %."""
+    shown = [-1]
+
+    def report(done: int, total: int) -> None:
+        pct = min(100, done * 100 // max(total, 1))
+        if pct // 5 > shown[0]:
+            shown[0] = pct // 5
+            print_fn(f"Descargando el modelo… {pct} %")
+
+    return report
+
+
+def make_server(cfg: Config) -> LocalServer | None:
+    """The local server to start, or None if the user runs it some other way."""
+    s = cfg.servidor
+    if cfg.backend != "local" or not s.autostart or s.model_path is None:
+        return None
+    return LocalServer(s, cfg.base_url, log_path=data_dir() / "llama-server.log")
+
+
+def _run(
+    cfg: Config,
+    mode: str,
+    client: ChatLike,
+    input_fn: Callable[[str], str],
+    print_fn: Callable[[str], None],
+    voice_deps: VoiceDeps | None,
+) -> int:
+    registry = Registry()
+    registry.register(hora.TOOL)
+    registry.register(tiempo.make_tool())
+    registry.register(abrir_web.make_tool(cfg.sites))
+    agent = Agent(
+        client,
+        registry,
+        Confirmer(),
+        ActionLog(data_dir() / "actions.db"),
+        require_voice=mode != "texto",  # by voice, effects also need the owner's voice
+    )
+
+    if mode != "texto":
+        listening = mode == "escucha"
+        deps = voice_deps or build_voice_deps(cfg, input_fn, print_fn, listening=listening)
+        if deps is None:
+            return 2
+        if listening:
+            return run_listen(
+                agent,
+                deps.audio_in,
+                deps.transcriber,
+                deps.voice,
+                deps.audio_out,
+                cfg.voz.wake_phrase,
+                print_fn,
+                speaker=deps.speaker,
+            )
+        return run_voice(
+            agent,
+            deps.audio_in,
+            deps.transcriber,
+            deps.voice,
+            deps.audio_out,
+            input_fn,
+            print_fn,
+            speaker=deps.speaker,
+        )
+
+    print_fn("Asistente listo. Escribe «salir» para terminar.")
+    while True:
+        try:
+            text = input_fn("> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            break
+        if not text:
+            continue
+        if text.lower() in _EXIT_WORDS:
+            break
+        print_fn(agent.reply(text))
+    return 0

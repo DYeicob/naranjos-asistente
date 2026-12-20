@@ -1,0 +1,29 @@
+[Desktop Entry]
+Type=Application
+Name=Asistente
+Name[en]=Assistant
+GenericName=Asistente de voz
+GenericName[en]=Voice assistant
+Comment=Escribe o habla con el asistente local: todo se queda en tu equipo (Super + A)
+Comment[en]=Type or talk to the local assistant: everything stays on your computer (Super + A)
+Exec=foot --hold --app-id=naranjos-asistente --title=Asistente naranjos-asistente
+Icon=naranjos-asistente
+Terminal=false
+Categories=Utility;
+Keywords=voz;ia;gemma;assistant;voice;ai;
+Actions=voz;escucha;alta;
+
+[Desktop Action voz]
+Name=Hablar con Enter
+Name[en]=Talk (press Enter)
+Exec=foot --hold --app-id=naranjos-asistente --title=Asistente naranjos-asistente --voz
+
+[Desktop Action escucha]
+Name=Manos libres («Oye naranjos»)
+Name[en]=Hands-free ("Oye naranjos")
+Exec=foot --hold --app-id=naranjos-asistente --title=Asistente naranjos-asistente --escucha
+
+[Desktop Action alta]
+Name=Dar de alta mi voz
+Name[en]=Enrol my voice
+Exec=foot --hold --app-id=naranjos-asistente --title=Asistente naranjos-asistente --alta-voz

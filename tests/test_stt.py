@@ -1,0 +1,133 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from asistente.stt import Transcriber, clean_transcript
+
+
+@pytest.mark.parametrize(
+    "phantom",
+    [
+        "Subtítulos realizados por la comunidad de Amara.org",
+        "subtítulos realizados por la comunidad de amara.org.",
+        "¡Gracias por ver el vídeo!",
+        "Gracias por ver.",
+        "Suscríbete al canal",
+        "Amara.org",
+        "¡Gracias!",
+        "Muchas gracias.",
+        "Hasta la próxima.",
+    ],
+)
+def test_clean_transcript_drops_phantoms(phantom):
+    assert clean_transcript(phantom) == ""
+
+
+@pytest.mark.parametrize("text", ["qué hora es", "sí", "  abre youtube  ", "gracias por la hora"])
+def test_clean_transcript_keeps_normal_text(text):
+    assert clean_transcript(text) == text.strip()
+
+
+@pytest.mark.parametrize("text", ["", "...", " . ", "¿?", "   "])
+def test_clean_transcript_drops_empty_and_punctuation(text):
+    assert clean_transcript(text) == ""
+
+
+class FakeModel:
+    def __init__(self, texts):
+        self._texts = texts
+        self.calls = []
+
+    def transcribe(self, audio, **kwargs):
+        self.calls.append((audio, kwargs))
+        return iter(SimpleNamespace(text=t) for t in self._texts), SimpleNamespace()
+
+
+def test_transcriber_joins_segments_and_passes_language_and_vad():
+    model = FakeModel([" ¿Qué hora", " es?"])
+    audio = np.zeros(1600, dtype=np.float32)
+    text = Transcriber("ruta", model=model).transcribe(audio)
+    assert text == "¿Qué hora es?"
+    _, kwargs = model.calls[0]
+    assert kwargs["language"] == "es"
+    assert kwargs["vad_filter"] is True
+
+
+def test_transcriber_returns_empty_for_phantom():
+    model = FakeModel(["Subtítulos realizados por la comunidad de Amara.org"])
+    assert Transcriber("ruta", model=model).transcribe(np.zeros(1600, np.float32)) == ""
+
+
+def test_transcriber_returns_empty_when_no_segments():
+    assert Transcriber("ruta", model=FakeModel([])).transcribe(np.zeros(1600, np.float32)) == ""
+
+
+class FakeModelWithProbs(FakeModel):
+    def transcribe(self, audio, **kwargs):
+        self.calls.append((audio, kwargs))
+        segments = [SimpleNamespace(text=t, no_speech_prob=p) for t, p in self._texts]
+        return iter(segments), SimpleNamespace()
+
+
+@pytest.mark.parametrize(
+    "segments, expected",
+    [
+        ([("Sí.", 0.9)], ""),
+        ([("Sí.", 0.1)], "Sí."),
+        ([("Abre", 0.1), ("el ruido", 0.8), ("la web", 0.2)], "Abre la web"),
+        ([("Sí.", 0.6)], "Sí."),
+    ],
+)
+def test_transcriber_drops_segments_that_are_probably_not_speech(segments, expected):
+    model = FakeModelWithProbs(segments)
+    assert Transcriber("ruta", model=model).transcribe(np.zeros(1600, np.float32)) == expected
+
+
+def test_transcriber_passes_vocabulary_hint_to_whisper():
+    model = FakeModel([" ¿Qué hora es?"])
+    Transcriber("ruta", model=model).transcribe(np.zeros(1600, np.float32))
+    _, kwargs = model.calls[0]
+    hint = kwargs["initial_prompt"]
+    assert isinstance(hint, str)
+    for word in ("hora", "tiempo", "abre", "punto"):
+        assert word in hint.lower()
+
+
+def test_transcriber_drops_the_hint_if_whisper_echoes_it_back():
+    from asistente.stt import INITIAL_PROMPT
+
+    model = FakeModel([INITIAL_PROMPT])
+    assert Transcriber("ruta", model=model).transcribe(np.zeros(1600, np.float32)) == ""
+
+
+def test_transcriber_adds_site_names_to_the_vocabulary_hint():
+    from asistente.stt import INITIAL_PROMPT
+
+    model = FakeModel([" Abre Campus."])
+    Transcriber("ruta", model=model, hint_words=["Campus", "Correo Uni"]).transcribe(
+        np.zeros(1600, np.float32)
+    )
+    hint = model.calls[0][1]["initial_prompt"]
+    assert hint.startswith(INITIAL_PROMPT)
+    assert "Campus" in hint and "Correo Uni" in hint
+
+
+def test_transcriber_hint_is_unchanged_without_site_names():
+    from asistente.stt import INITIAL_PROMPT
+
+    model = FakeModel([" Hola."])
+    Transcriber("ruta", model=model).transcribe(np.zeros(1600, np.float32))
+    assert model.calls[0][1]["initial_prompt"] == INITIAL_PROMPT
+
+
+class EchoModel(FakeModel):
+    def transcribe(self, audio, **kwargs):
+        self.calls.append((audio, kwargs))
+        return iter([SimpleNamespace(text=kwargs["initial_prompt"])]), SimpleNamespace()
+
+
+def test_transcriber_drops_the_extended_hint_if_whisper_echoes_it_back():
+    t = Transcriber("ruta", model=EchoModel([]), hint_words=["Campus"])
+    assert t.transcribe(np.zeros(1600, np.float32)) == ""

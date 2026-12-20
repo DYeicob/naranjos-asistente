@@ -1,0 +1,48 @@
+asistente (naranjos-asistente)
+Copyright (C) 2026 DYeicob. Licensed under the GNU General Public License, version 3 or (at your
+option) any later version: see LICENSE. SPDX-License-Identifier: GPL-3.0-or-later.
+
+No third-party code is copied into this project.
+OpenUltron (codeWithNitish01/OpenUltron, Apache-2.0) was read only as a reference for ideas; no
+file, function or text of it was copied, so it needs no notice beyond this line.
+
+Voice (phase 2) third-party components, used as libraries/models, not copied:
+- piper-tts (OHF-Voice/Home Assistant authors) - GPL-3.0-or-later; the reason this project is GPL too.
+- faster-whisper (SYSTRAN) - MIT; Whisper model weights (OpenAI) - MIT.
+- Piper voice es_ES-davefx-medium (rhasspy/piper-voices; dataset CC0, OHF-Voice voice-datasets) - no attribution required, credited here anyway.
+
+Owner voice check (phase 4), model downloaded on request, not copied:
+- WeSpeaker ResNet34-LM speaker model (Wespeaker/wespeaker-voxceleb-resnet34-LM on Hugging Face),
+  by the WeNet open-source community (https://github.com/wenet-e2e/wespeaker), licensed
+  CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Used unmodified to compute voice prints.
+- onnxruntime (Microsoft) - MIT, runs that model (already present through piper-tts and faster-whisper).
+
+Language model, downloaded by the user, not shipped with this project:
+- Gemma 4 E4B instruction-tuned (google/gemma-4-E4B-it, by Google DeepMind), used as the GGUF
+  quantisation unsloth/gemma-4-E4B-it-GGUF (gemma-4-E4B-it-Q4_K_M.gguf). Licensed under the
+  Apache License 2.0: Google's Gemma 4 license page (ai.google.dev/gemma/docs/gemma_4_license,
+  checked 2026-12-20) redirects to the plain Apache 2.0 text with no added terms. Redistributing
+  the weights requires keeping the license and its notices; using it here (download and run
+  locally) requires nothing more.
+- llama.cpp (ggml-org) - MIT, runs that model as llama-server.
+
+Bundled in the NaranjOS package (naranjos-asistente), as unmodified official wheels from PyPI,
+pinned by SHA-256 in uv.lock and installed in /usr/lib/naranjos-asistente/site-packages; each
+keeps its own license text in its *.dist-info folder there:
+- MIT: anyio, ctranslate2, faster-whisper, filelock, h11, jaraco.classes, jaraco.context,
+  jaraco.functools, jeepney, keyring, more-itertools, onnxruntime, pathvalidate, PyYAML,
+  sounddevice, truststore. MIT-0: cffi.
+- BSD-3-Clause: av, click, fsspec, httpcore, httpcore2, httpx, httpx2, idna, protobuf, pycparser,
+  SecretStorage. numpy: BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0.
+- Apache-2.0: flatbuffers, hf-xet, huggingface_hub, tokenizers. Apache-2.0 OR BSD: cryptography,
+  packaging.
+- MPL-2.0: certifi; tqdm (MPL-2.0 AND MIT). PSF-2.0: typing_extensions.
+- GPL-3.0-or-later: piper-tts.
+Native libraries inside those wheels (auditwheel copies, in *.libs folders):
+- av.libs: FFmpeg (libavcodec reports "LGPL version 3 or later"), with x264 and x265 (GPL-2.0-or-later),
+  dav1d, SVT-AV1, libvpx, opus, libwebp, GnuTLS/nettle/gmp/libtasn1/libunistring (LGPL),
+  freetype, harfbuzz, fribidi, libxcb and others. Their source is not in this repository: see
+  the PyAV project (https://github.com/PyAV-Org/pyav) and its wheel build scripts.
+- ctranslate2.libs: libgomp (GPL-3.0 with the GCC Runtime Library Exception).
+- numpy.libs: scipy-openblas (OpenBLAS, BSD-3-Clause; its Fortran runtime is covered by the GCC
+  Runtime Library Exception).

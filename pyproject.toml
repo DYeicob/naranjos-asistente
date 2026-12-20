@@ -1,0 +1,37 @@
+[project]
+name = "asistente"
+version = "0.1.0"
+description = "Local voice assistant: llama.cpp, Whisper and Piper, all on your computer"
+requires-python = ">=3.11"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE", "NOTICE"]
+dependencies = [
+    "faster-whisper>=1.2.1",
+    "httpx>=0.29.0",
+    "huggingface-hub>=2.7.0",
+    "keyring>=25.7.0",
+    "numpy>=2.4.6",
+    "onnxruntime>=1.32.0",
+    "piper-tts>=1.9.1",
+    "sounddevice>=0.5.6",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+markers = ["slow: needs real downloaded models (set ASISTENTE_SMOKE_MODELS)"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[dependency-groups]
+dev = [
+    "bandit>=1.9.4",
+    "pip-audit>=2.10.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]

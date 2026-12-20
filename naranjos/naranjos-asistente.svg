@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Asistente de NaranjOS</title>
+  <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+  <!-- Bocadillo naranja sobre fondo oscuro, con ondas de voz -->
+  <rect width="512" height="512" rx="112" fill="#121212"/>
+  <path d="M256 92c-98 0-176 66-176 150 0 50 28 94 72 121l-14 61c-2 9 8 16 16 11l70-42c10 1 21 2 32 2 98 0 176-66 176-153S354 92 256 92z" fill="#ff8700"/>
+  <g fill="#121212">
+    <rect x="160" y="210" width="28" height="64" rx="14"/>
+    <rect x="212" y="176" width="28" height="132" rx="14"/>
+    <rect x="264" y="150" width="28" height="184" rx="14"/>
+    <rect x="316" y="196" width="28" height="92" rx="14"/>
+  </g>
+  <circle cx="392" cy="128" r="26" fill="#ffaf5f"/>
+</svg>

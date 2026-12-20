@@ -1,0 +1,208 @@
+# asistente
+
+Asistente de voz para el ordenador que funciona **todo en local**: el modelo de lenguaje corre con
+llama.cpp, la voz a texto con Whisper y el texto a voz con Piper. Nada de lo que dices sale de tu
+equipo (salvo que elijas el backend OpenRouter). Herramientas: hora, tiempo (Open-Meteo) y abrir una
+web. Modos: texto, voz con Enter (`--voz`), manos libres con «Oye naranjos» (`--escucha`) y alta de
+tu voz (`--alta-voz`). Licencia **GPL-3.0-or-later** (ver `LICENSE` y `NOTICE`).
+
+## En NaranjOS
+
+Viene instalado (paquete `naranjos-asistente`). Pulsa **Super+A** o búscalo en el lanzador como
+«Asistente»; también vale la orden `naranjos-asistente` en la terminal (`--help` para ver los
+modos). No escucha el micrófono si no se lo pides: `naranjos-asistente --escucha` activa el modo
+manos libres.
+
+La primera vez te pregunta antes de descargar cada modelo, con su tamaño y su origen:
+
+| Modelo | Para qué | Tamaño | Licencia |
+|---|---|---|---|
+| Gemma 4 E4B (Q4_K_M) | entender y contestar | 5,0 GB | Apache 2.0 |
+| Whisper `small` | voz a texto (`--voz`, `--escucha`) | 486 MB | MIT |
+| Voz de Piper `es_ES-davefx-medium` | texto a voz | 63 MB | CC0 (datos) |
+| WeSpeaker ResNet34-LM | reconocer tu voz (`--alta-voz`) | 26 MB | CC BY 4.0 |
+
+Todo se guarda en `~/.local/share/asistente/`; cada descarga se comprueba con su hash y, si la de
+Gemma se corta, continúa donde se quedó. No hace falta ningún `config.toml`.
+
+## En otro Linux o en Windows (desde el código)
+
+Necesitas Python 3.11 o más nuevo, [uv](https://docs.astral.sh/uv/) y unos 6 GB libres (modelo de
+lenguaje ~5 GB, Whisper ~0,5 GB).
+
+### Linux (Debian/Ubuntu, Arch…)
+
+1. PortAudio para el micrófono: `sudo apt install libportaudio2` (Debian/Ubuntu) o
+   `sudo pacman -S portaudio` (Arch).
+2. llama.cpp (`llama-server` en el PATH): en Arch, el paquete `llama.cpp` de AUR; en
+   Debian/Ubuntu, compílalo
+   ([instrucciones](https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md)) o usa el
+   `.zip` de Linux de sus [releases](https://github.com/ggml-org/llama.cpp/releases).
+3. En la carpeta del proyecto (la primera vez te ofrece descargar el modelo de lenguaje):
+
+```bash
+uv sync
+PYTHONPATH=src uv run python -m asistente
+```
+
+### Windows 10/11
+
+1. Instala Python 3.11+ y uv (`winget install astral-sh.uv`). PortAudio ya viene dentro del paquete
+   `sounddevice`: no hay que instalar nada de audio.
+2. llama.cpp: de [sus releases](https://github.com/ggml-org/llama.cpp/releases) baja
+   `llama-<versión>-bin-win-cpu-x64.zip` (o `-vulkan-x64.zip` si tienes tarjeta gráfica) y
+   descomprímelo, por ejemplo en `C:\llama.cpp\`.
+3. En `%APPDATA%\asistente\config.toml` dile dónde está `llama-server.exe` (en TOML, usa
+   comillas simples para no tener que doblar las `\`); el modelo lo descarga él la primera vez:
+
+```toml
+[servidor]
+binary = 'C:\llama.cpp\llama-server.exe'
+```
+
+4. En PowerShell, en la carpeta del proyecto:
+
+```powershell
+uv sync
+$env:PYTHONPATH = "src"
+uv run python -m asistente
+```
+
+Si prefieres arrancar tú el servidor (`autostart = false`), usa
+`powershell -ExecutionPolicy Bypass -File scripts\arranca-llm.ps1` (en Linux,
+`bash scripts/arranca-llm.sh`). En Windows, si el antivirus o el firewall preguntan por
+`llama-server.exe`, basta con permitirlo en redes privadas: solo escucha en 127.0.0.1.
+
+En el resto de este documento los comandos van en forma de Linux; en Windows, pon antes
+`$env:PYTHONPATH = "src"` y quita el `PYTHONPATH=src` del principio.
+
+## Configuración
+
+Opcional. Sin `config.toml` usa `llama-server` con Gemma 4 E4B desde la carpeta de datos. Si
+quieres cambiar algo, crea `config.toml` en esa carpeta (`~/.local/share/asistente/` en Linux,
+`%APPDATA%\asistente\` en Windows, o la que indique `ASISTENTE_HOME`); todas las claves son
+opcionales:
+
+```toml
+backend = "local"           # llama-server en 127.0.0.1:8080, o "openrouter"
+model = "gemma-4-E4B-it"    # nombre que se manda al servidor (obligatorio con "openrouter")
+[servidor]                  # solo con backend "local"
+model_path = "~/.local/share/asistente/models/llm/gemma-4-E4B-it-Q4_K_M.gguf"  # el de por defecto
+binary = "llama-server"     # nombre en el PATH o ruta completa
+threads = 8                 # por defecto, la mitad de los núcleos
+context = 8192
+autostart = true            # false si arrancas tú el servidor
+[sites]                     # webs que se abren sin pedir confirmación
+youtube = "https://www.youtube.com"
+```
+
+El asistente arranca `llama-server` (solo en 127.0.0.1) si no hay ya uno
+contestando, y lo para al salir; uno que ya estuviera en marcha no lo toca. Su salida va a
+`llama-server.log` en la carpeta de datos. `backend = "ollama"` sigue valiendo: es lo mismo que
+`"local"` pero con el puerto de Ollama (11434).
+
+Con OpenRouter, la clave va en el llavero del sistema (nunca en archivos; en Windows es el
+Administrador de credenciales, en Linux el llavero de GNOME/KDE vía Secret Service):
+
+```bash
+uv run keyring set asistente openrouter
+```
+
+## Voz
+
+Los ejemplos usan la forma «desde el código»; en NaranjOS, cambia
+`PYTHONPATH=src uv run python -m asistente` por `naranjos-asistente`.
+
+```bash
+PYTHONPATH=src uv run python -m asistente --voz
+```
+
+Pulsa Enter, habla y espera a que detecte el silencio (máximo 20 s); el asistente contesta por
+escrito y en voz alta. Escribe `q` para salir. El audio se procesa en memoria, nunca sale del PC ni
+se guarda. Para confirmar una acción con efectos, di «sí» (la frase de confirmación también sale en
+pantalla); cualquier otra respuesta la descarta.
+
+La primera vez pregunta antes de descargar los modelos (Whisper desde Hugging Face, fijado por
+commit, y una voz de Piper, con hash comprobado).
+
+Opcional en `config.toml`:
+
+```toml
+[voz]
+stt_model = "small"          # "tiny", "base" o "small" (más pequeño = más rápido, peor)
+voice = "es_ES-davefx-medium"
+input_device = 2             # número o nombre; por defecto, el del sistema
+silence_seconds = 1.5        # silencio que da por terminada una frase (0.5 a 5)
+output_device = "pipewire"
+```
+
+## Manos libres
+
+```bash
+PYTHONPATH=src uv run python -m asistente --escucha
+```
+
+El asistente se queda «durmiendo» hasta oír **«Oye naranjos»**. Puedes decirlo todo seguido
+(«Oye naranjos, ¿qué hora es?») o en dos partes: dices la palabra, contesta «¿Sí?» y entonces
+das la orden. Cuando pregunta por una confirmación, el «sí» o el «no» se dicen sin repetir la
+palabra; cualquier otra cosa la cancela (sin pasar por el modelo), y si no contestas en unos
+10 s también se cancela. En pantalla se ve el estado: `[durmiendo]`, `Te escucho…`, `[pensando]`. Ctrl+C para
+salir. Whisper solo trabaja cuando el detector oye voz, así que en silencio apenas gasta CPU; con
+la tele o una conversación cerca gasta más. La palabra se cambia con
+`[voz] palabra_activacion = "..."` (2 a 40 letras). El modo Enter (`--voz`) sigue igual.
+
+## Tu voz como llave
+
+Por voz (`--voz` y `--escucha`), una acción con efectos (por ejemplo abrir una web que no está en
+tu lista) solo se hace si **la orden y el «sí» los dice tu voz**. Antes hay que darla de alta:
+
+```bash
+PYTHONPATH=src uv run python -m asistente --alta-voz
+```
+
+Pregunta antes de descargar el modelo (WeSpeaker, 26 MB, CC BY 4.0), te pide leer 5 frases y
+guarda solo una huella numérica en `voz-dueno.npy` (nunca el audio). Al final te dice qué umbral
+te conviene; se ajusta con `[voz] umbral_dueno = 0.5` (entre 0 y 1). Por voz, el asistente pide
+confirmar con **«sí, confirmo»**: un «sí» suelto es demasiado corto para reconocer una voz. Si no
+te reconoce, dilo con calma o baja un poco el umbral. Sin alta, por voz
+no hace acciones con efectos (por escrito sí). Para dar de baja tu voz, borra `voz-dueno.npy`.
+
+Prueba con el micrófono real solo en una VM o en un usuario aparte. La prueba de humo con modelos
+reales (`pytest -m slow`) necesita `ASISTENTE_SMOKE_MODELS=<carpeta de modelos>`.
+
+## Licencias
+
+- **Gemma 4 E4B** (Google DeepMind): Apache 2.0 sin condiciones añadidas (la página oficial de la
+  licencia de Gemma 4 lleva al texto de Apache 2.0; comprobado el 2026-12-20). Puedes usarlo,
+  modificarlo y redistribuirlo, también con fines comerciales; si redistribuyes los pesos, incluye
+  la licencia y sus avisos. Las respuestas que genera son tuyas.
+- **WeSpeaker ResNet34-LM** (reconocer tu voz): CC BY 4.0, exige citar la autoría (está en `NOTICE`).
+- **piper-tts**: GPL-3.0+; por eso este proyecto también es GPL-3.0-or-later.
+- El resto (Whisper, faster-whisper, llama.cpp, onnxruntime…): MIT o similares. Detalle en `NOTICE`
+  y en `docs/dependencias.md`.
+
+## Seguridad en una línea
+
+Todo lo que sale a un modelo y todo lo que se escribe en el log pasa por `redact()`. Las acciones
+con efectos solo se preparan y se ejecutan tras un «sí» claro. Sin servidor ni puertos abiertos.
+
+## Empaquetar para NaranjOS
+
+El paquete `naranjos-asistente` lleva este código y sus dependencias en un entorno propio
+(`/usr/lib/naranjos-asistente`), con las wheels oficiales de PyPI que fija `uv.lock`. Su receta la
+escribe un script, que falla si alguna dependencia no tiene wheel para NaranjOS (CPython 3.14,
+x86_64, glibc 2.44):
+
+```bash
+uv run python scripts/receta_naranjos.py --out PKGBUILD
+```
+
+La receta instala las wheels sin pip ni red con `scripts/instala_wheels.py` (comprueba el sha256 de
+cada una), y pone el lanzador, el `.desktop`, el icono y el atajo Super + A de la carpeta
+`naranjos/`. Tras cambiar dependencias o pasar a otro Python, hay que regenerar la receta.
+
+## Calidad
+
+```bash
+uv run pytest && uv run ruff check . && uv run bandit -r src && uv run pip-audit
+```

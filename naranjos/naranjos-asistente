@@ -1,0 +1,12 @@
+#!/usr/bin/python3 -IS
+# SPDX-License-Identifier: GPL-3.0-or-later
+# NaranjOS launcher of the voice assistant. -I ignores PYTHONPATH and the user's site folder,
+# -S skips the system site-packages: only the standard library and the assistant's own pinned
+# packages (installed by the naranjos-asistente package) are importable.
+import sys
+
+sys.path.append("/usr/lib/naranjos-asistente/site-packages")
+
+from asistente.cli import main  # noqa: E402
+
+raise SystemExit(main())
