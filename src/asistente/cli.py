@@ -47,7 +47,8 @@ def main(
     server: Any = None,
 ) -> int:
     parser = argparse.ArgumentParser(
-        description="Asistente de voz local: texto por defecto, voz con --voz o --escucha."
+        prog="naranjos-asistente",
+        description="Asistente de voz local: texto por defecto, voz con --voz o --escucha.",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("--config", type=Path, help="ruta de config.toml")

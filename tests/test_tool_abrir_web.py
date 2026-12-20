@@ -161,7 +161,11 @@ def _open_with(proc, which="/usr/bin/xdg-open", fallback=lambda url: "fallback")
         return proc
 
     result = abrir_web.open_url(
-        "https://example.org", popen=popen, which=lambda name: which, fallback=fallback
+        "https://example.org",
+        popen=popen,
+        which=lambda name: which,
+        fallback=fallback,
+        platform="linux",  # the xdg-open path, also when the suite runs on Windows
     )
     return result, calls
 

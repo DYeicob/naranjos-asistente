@@ -35,9 +35,12 @@ def _load(sd_module: Any) -> Any:
 
 def portaudio_hint(platform: str) -> str:
     """What to do when PortAudio cannot be loaded, for this system."""
-    if platform == "win32":
-        # On Windows the sounddevice wheel ships PortAudio, so the venv itself is broken.
-        return "No puedo cargar el audio (PortAudio). Reinstala el entorno con: uv sync"
+    if platform in ("win32", "darwin"):
+        # The sounddevice wheel ships PortAudio there, so the install itself is broken.
+        return (
+            "No puedo cargar el audio (PortAudio). Reinstálame con: pipx reinstall "
+            "naranjos-asistente (o uv sync si me usas desde el código)."
+        )
     return (
         "Falta PortAudio, la biblioteca de audio del sistema: libportaudio2 en Debian/Ubuntu, "
         "portaudio en Arch, o su receta de zumo en NaranjOS."

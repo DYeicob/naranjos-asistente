@@ -1,9 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+import sys
 from pathlib import Path
 
 import pytest
 
-from asistente.server import LocalServer, ModelMissingError, ServerError, ServerSettings
+from asistente.server import (
+    LocalServer,
+    ModelMissingError,
+    ServerError,
+    ServerSettings,
+    llama_hint,
+)
 
 
 class FakeProc:
@@ -111,8 +118,19 @@ def test_refuses_to_start_a_server_that_is_not_local(tmp_path):
 
 def test_clear_error_when_the_binary_is_missing(tmp_path):
     h = Harness(health=[False], binary=None)
-    with pytest.raises(ServerError, match="llama-server"):
+    with pytest.raises(ServerError, match="llama-server") as exc:
         _server(h, tmp_path).ensure_running()
+    assert llama_hint(sys.platform) in str(exc.value)
+
+
+def test_llama_hint_depends_on_the_system():
+    releases = "https://github.com/ggml-org/llama.cpp/releases"
+    linux, windows, mac = llama_hint("linux"), llama_hint("win32"), llama_hint("darwin")
+    assert "gestor de paquetes" in linux and releases in linux
+    assert ".zip" in windows and "llama-server.exe" in windows and releases in windows
+    assert "brew install llama.cpp" in mac
+    for hint in (linux, windows, mac):
+        assert "[servidor] binary" in hint  # installed but not on PATH
 
 
 def test_clear_error_when_the_model_file_is_missing(tmp_path):

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+import sys
 from pathlib import Path
 
 from asistente.paths import data_dir
@@ -23,7 +24,8 @@ def test_linux_uses_xdg_data_home_and_is_private(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
     path = data_dir(platform="linux")
     assert path == tmp_path / "share" / "asistente"
-    assert path.stat().st_mode & 0o077 == 0
+    if sys.platform != "win32":  # Windows has no POSIX permission bits to check
+        assert path.stat().st_mode & 0o077 == 0
 
 
 def test_linux_default_is_local_share(tmp_path, monkeypatch):

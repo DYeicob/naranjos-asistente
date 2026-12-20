@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess  # nosec B404
 
 # Only the llama-server binary is run, with an argument list and no shell.
-import subprocess  # nosec B404
+import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -22,6 +23,28 @@ from urllib.parse import urlsplit
 import httpx
 
 _LOCAL_HOSTS = {"127.0.0.1", "localhost"}
+
+
+_LLAMA_RELEASES = "https://github.com/ggml-org/llama.cpp/releases"
+
+
+def llama_hint(platform: str) -> str:
+    """How to get llama-server on this system."""
+    tail = " O, si ya lo tienes, pon su ruta en [servidor] binary del config.toml."
+    if platform == "win32":
+        return (
+            f"Baja el .zip de Windows de {_LLAMA_RELEASES}, descomprímelo y pon la ruta de "
+            "llama-server.exe en [servidor] binary del config.toml (en %APPDATA%\\asistente)."
+        )
+    if platform == "darwin":
+        return (
+            f"Instálalo con Homebrew: brew install llama.cpp (o bájalo de {_LLAMA_RELEASES})."
+            + tail
+        )
+    return (
+        "Instala llama.cpp con el gestor de paquetes de tu distribución (en NaranjOS ya viene) "
+        f"o baja llama-server de {_LLAMA_RELEASES}." + tail
+    )
 
 
 class ServerError(Exception):
@@ -80,10 +103,7 @@ class LocalServer:
             return False
         binary = self._which(self._s.binary)
         if not binary:
-            raise ServerError(
-                f"No encuentro {self._s.binary}. Instala llama.cpp o pon su ruta en "
-                "[servidor] binary del config.toml."
-            )
+            raise ServerError(f"No encuentro {self._s.binary}. {llama_hint(sys.platform)}")
         model = self._s.model_path
         if model is None or not Path(model).is_file():
             raise ModelMissingError(

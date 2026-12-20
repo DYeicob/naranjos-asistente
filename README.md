@@ -1,4 +1,4 @@
-# asistente
+# naranjos-asistente
 
 Asistente de voz para el ordenador que funciona **todo en local**: el modelo de lenguaje corre con
 llama.cpp, la voz a texto con Whisper y el texto a voz con Piper. Nada de lo que dices sale de tu
@@ -25,7 +25,47 @@ La primera vez te pregunta antes de descargar cada modelo, con su tamaño y su o
 Todo se guarda en `~/.local/share/asistente/`; cada descarga se comprueba con su hash y, si la de
 Gemma se corta, continúa donde se quedó. No hace falta ningún `config.toml`.
 
-## En otro Linux o en Windows (desde el código)
+## Instalar con pipx (Linux, Windows y macOS)
+
+Necesitas Python 3.11 a 3.14 y unos 6 GB libres para los modelos. En Mac, solo con procesador Apple
+(M1 o posterior): para Intel no hay `onnxruntime`.
+
+1. Instala el asistente con [pipx](https://pipx.pypa.io/) o con [uv](https://docs.astral.sh/uv/)
+   (cada uno lo deja en su propio entorno, sin tocar el resto de tu Python):
+
+   ```bash
+   pipx install "naranjos-asistente @ https://github.com/DYeicob/naranjos-asistente/archive/refs/tags/v0.1.1.tar.gz"
+   ```
+
+   o lo mismo con `uv tool install`. pipx baja el código de esa versión desde GitHub y lo prepara
+   en tu equipo (no hace falta `git`). Si no tienes ninguno: `sudo apt install pipx`
+   (Debian/Ubuntu), `brew install pipx` (macOS) o `winget install astral-sh.uv` (Windows).
+
+2. Consigue `llama-server`, el programa que ejecuta el modelo de lenguaje (no viene incluido):
+   - **Linux:** el paquete `llama.cpp` de tu distribución si lo tiene, o el `.zip` de Linux de sus
+     [releases](https://github.com/ggml-org/llama.cpp/releases). Tiene que quedar en el PATH.
+   - **Windows:** de las mismas releases, `llama-<versión>-bin-win-cpu-x64.zip` (o `-vulkan-x64.zip`
+     si tienes tarjeta gráfica); descomprímelo y dile dónde está en `%APPDATA%\asistente\config.toml`:
+
+     ```toml
+     [servidor]
+     binary = 'C:\llama.cpp\llama-server.exe'
+     ```
+
+   - **macOS:** `brew install llama.cpp`.
+
+3. Solo en Linux, PortAudio para el micrófono: `sudo apt install libportaudio2` (Debian/Ubuntu) o
+   `sudo pacman -S portaudio` (Arch). En Windows y macOS ya viene dentro.
+
+4. Ábrelo con `naranjos-asistente` (`--help` para ver los modos). La primera vez te pregunta antes
+   de descargar cada modelo, como en NaranjOS. Si falta `llama-server`, te dice cómo conseguirlo.
+
+Los datos y los modelos se guardan en `~/.local/share/asistente/` (Linux y macOS) o en
+`%APPDATA%\asistente\` (Windows). Para actualizar, repite el paso 1 con la etiqueta nueva
+(`v0.1.2`…) y `--force` después de `install`. Para quitarlo: `pipx uninstall naranjos-asistente`
+(los modelos se quedan en esa carpeta hasta que la borres tú).
+
+## En otro Linux, Windows o macOS (desde el código)
 
 Necesitas Python 3.11 o más nuevo, [uv](https://docs.astral.sh/uv/) y unos 6 GB libres (modelo de
 lenguaje ~5 GB, Whisper ~0,5 GB).
@@ -42,7 +82,7 @@ lenguaje ~5 GB, Whisper ~0,5 GB).
 
 ```bash
 uv sync
-PYTHONPATH=src uv run python -m asistente
+uv run naranjos-asistente
 ```
 
 ### Windows 10/11
@@ -64,17 +104,21 @@ binary = 'C:\llama.cpp\llama-server.exe'
 
 ```powershell
 uv sync
-$env:PYTHONPATH = "src"
-uv run python -m asistente
+uv run naranjos-asistente
 ```
+
+### macOS (Apple Silicon)
+
+1. `brew install uv llama.cpp` (PortAudio ya viene dentro de `sounddevice`).
+2. En la carpeta del proyecto: `uv sync` y `uv run naranjos-asistente`.
 
 Si prefieres arrancar tú el servidor (`autostart = false`), usa
 `powershell -ExecutionPolicy Bypass -File scripts\arranca-llm.ps1` (en Linux,
 `bash scripts/arranca-llm.sh`). En Windows, si el antivirus o el firewall preguntan por
 `llama-server.exe`, basta con permitirlo en redes privadas: solo escucha en 127.0.0.1.
 
-En el resto de este documento los comandos van en forma de Linux; en Windows, pon antes
-`$env:PYTHONPATH = "src"` y quita el `PYTHONPATH=src` del principio.
+En el resto de este documento los comandos usan `naranjos-asistente`; desde el código, ponles
+delante `uv run`.
 
 ## Configuración
 
@@ -108,13 +152,12 @@ Administrador de credenciales, en Linux el llavero de GNOME/KDE vía Secret Serv
 uv run keyring set asistente openrouter
 ```
 
+Si lo instalaste con pipx: `pipx run keyring set asistente openrouter`.
+
 ## Voz
 
-Los ejemplos usan la forma «desde el código»; en NaranjOS, cambia
-`PYTHONPATH=src uv run python -m asistente` por `naranjos-asistente`.
-
 ```bash
-PYTHONPATH=src uv run python -m asistente --voz
+naranjos-asistente --voz
 ```
 
 Pulsa Enter, habla y espera a que detecte el silencio (máximo 20 s); el asistente contesta por
@@ -139,7 +182,7 @@ output_device = "pipewire"
 ## Manos libres
 
 ```bash
-PYTHONPATH=src uv run python -m asistente --escucha
+naranjos-asistente --escucha
 ```
 
 El asistente se queda «durmiendo» hasta oír **«Oye naranjos»**. Puedes decirlo todo seguido
@@ -157,7 +200,7 @@ Por voz (`--voz` y `--escucha`), una acción con efectos (por ejemplo abrir una 
 tu lista) solo se hace si **la orden y el «sí» los dice tu voz**. Antes hay que darla de alta:
 
 ```bash
-PYTHONPATH=src uv run python -m asistente --alta-voz
+naranjos-asistente --alta-voz
 ```
 
 Pregunta antes de descargar el modelo (WeSpeaker, 26 MB, CC BY 4.0), te pide leer 5 frases y
@@ -201,8 +244,15 @@ La receta instala las wheels sin pip ni red con `scripts/instala_wheels.py` (com
 cada una), y pone el lanzador, el `.desktop`, el icono y el atajo Super + A de la carpeta
 `naranjos/`. Tras cambiar dependencias o pasar a otro Python, hay que regenerar la receta.
 
+## Publicar una versión
+
+Al subir una etiqueta `v*` que coincida con la versión de `pyproject.toml`,
+`.github/workflows/publica.yml` pasa los tests en Linux, Windows y macOS y los escáneres, y
+construye el paquete. No sube nada a ningún sitio: se instala directamente desde el tarball de esa
+etiqueta en GitHub. Los pasos, en `docs/features/pypi/pasos.md`.
+
 ## Calidad
 
 ```bash
-uv run pytest && uv run ruff check . && uv run bandit -r src && uv run pip-audit
+uv run pytest && uv run ruff check . && uv run bandit -r src scripts && uv run pip-audit --skip-editable
 ```

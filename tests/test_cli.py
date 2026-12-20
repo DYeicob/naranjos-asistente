@@ -403,7 +403,7 @@ def test_version_flag_prints_the_version(capsys):
     with pytest.raises(SystemExit) as exc:
         main(["--version"])
     assert exc.value.code == 0
-    assert __version__ in capsys.readouterr().out
+    assert capsys.readouterr().out == f"naranjos-asistente {__version__}\n"  # also via -m
 
 
 def test_runs_without_a_config_file(tmp_path, monkeypatch):

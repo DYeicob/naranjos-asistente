@@ -71,18 +71,19 @@ def test_rejects_a_package_with_only_an_sdist():
 
 def test_runtime_packages_follow_markers_and_skip_dev_tools():
     lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
-    names = {(e["name"], e["version"]) for e in rn.runtime_packages(lock, "asistente")}
+    names = {(e["name"], e["version"]) for e in rn.runtime_packages(lock, "naranjos-asistente")}
     by_name = {n for n, _ in names}
     assert ("numpy", "2.5.5") in names and ("numpy", "2.4.6") not in names
     assert {"faster-whisper", "piper-tts", "onnxruntime", "sounddevice", "hf-xet"} <= by_name
     assert {"secretstorage", "jeepney"} <= by_name  # keyring on Linux
     assert not {"pytest", "ruff", "bandit", "pip-audit"} & by_name  # dev only
+    assert len(names) == 39  # the same set the 0.1.0 recipe shipped
     assert not {"pywin32-ctypes", "colorama", "importlib-metadata"} & by_name  # other platforms
 
 
 def test_every_runtime_package_has_a_wheel_for_naranjos():
     lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
-    for entry in rn.runtime_packages(lock, "asistente"):
+    for entry in rn.runtime_packages(lock, "naranjos-asistente"):
         rn.pick_wheel(entry, TAGS)  # raises if one is missing
 
 

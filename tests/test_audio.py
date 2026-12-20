@@ -153,5 +153,7 @@ def test_on_ready_is_not_called_when_the_microphone_cannot_open():
 def test_missing_portaudio_hint_depends_on_the_system():
     assert "libportaudio2" in audio.portaudio_hint("linux")
     assert "zumo" in audio.portaudio_hint("linux")
-    windows = audio.portaudio_hint("win32")
-    assert "uv sync" in windows and "libportaudio2" not in windows
+    for system in ("win32", "darwin"):  # the sounddevice wheel ships PortAudio there
+        hint = audio.portaudio_hint(system)
+        assert "pipx reinstall naranjos-asistente" in hint and "uv sync" in hint
+        assert "libportaudio2" not in hint
