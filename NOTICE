@@ -32,17 +32,17 @@ keeps its own license text in its *.dist-info folder there:
 - MIT: anyio, ctranslate2, faster-whisper, filelock, h11, jaraco.classes, jaraco.context,
   jaraco.functools, jeepney, keyring, more-itertools, onnxruntime, pathvalidate, PyYAML,
   sounddevice, truststore. MIT-0: cffi.
-- BSD-3-Clause: av, click, fsspec, httpcore, httpcore2, httpx, httpx2, idna, protobuf, pycparser,
+- BSD-3-Clause: click, fsspec, httpcore, httpcore2, httpx, httpx2, idna, protobuf, pycparser,
   SecretStorage. numpy: BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0.
 - Apache-2.0: flatbuffers, hf-xet, huggingface_hub, tokenizers. Apache-2.0 OR BSD: cryptography,
   packaging.
 - MPL-2.0: certifi; tqdm (MPL-2.0 AND MIT). PSF-2.0: typing_extensions.
 - GPL-3.0-or-later: piper-tts.
+Left out of the NaranjOS package: av (PyAV) and the FFmpeg, x264 and x265 builds its wheel bundles.
+faster-whisper only needs it to decode audio files and the assistant passes audio in memory, so
+naranjos/av (part of this project, GPL-3.0-or-later) ships in its place. Installs made with pipx
+or uv get the real av wheel from PyPI.
 Native libraries inside those wheels (auditwheel copies, in *.libs folders):
-- av.libs: FFmpeg (libavcodec reports "LGPL version 3 or later"), with x264 and x265 (GPL-2.0-or-later),
-  dav1d, SVT-AV1, libvpx, opus, libwebp, GnuTLS/nettle/gmp/libtasn1/libunistring (LGPL),
-  freetype, harfbuzz, fribidi, libxcb and others. Their source is not in this repository: see
-  the PyAV project (https://github.com/PyAV-Org/pyav) and its wheel build scripts.
 - ctranslate2.libs: libgomp (GPL-3.0 with the GCC Runtime Library Exception).
 - numpy.libs: scipy-openblas (OpenBLAS, BSD-3-Clause; its Fortran runtime is covered by the GCC
   Runtime Library Exception).

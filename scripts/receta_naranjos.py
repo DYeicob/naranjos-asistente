@@ -40,6 +40,10 @@ ENV = {
     "extra": "",
 }
 
+# Left out of the NaranjOS package. av: faster-whisper needs PyAV only to decode audio files, and
+# its wheel bundles FFmpeg, x264 and x265 (GPL); naranjos/av is shipped in its place.
+LEFT_OUT = {"av"}
+
 
 class RecipeError(Exception):
     """The recipe cannot be written; the message says which dependency is the problem."""
@@ -67,7 +71,7 @@ def runtime_packages(lock: dict, root: str) -> list[dict]:
     found: dict[tuple[str, str], dict] = {}
     while queue:
         dep = queue.pop()
-        if not _applies(dep.get("marker")):
+        if not _applies(dep.get("marker")) or dep["name"] in LEFT_OUT:
             continue
         candidates = by_name[dep["name"]]
         if "version" in dep:
@@ -117,8 +121,8 @@ def render(pkgver: str, wheels: list[dict], tarball_url: str, tarball_sha256: st
     return f"""# Receta de NaranjOS — naranjos-asistente (la escribe scripts/receta_naranjos.py del propio
 # asistente a partir de uv.lock: no la edites a mano). Wheels oficiales de PyPI, fijadas por el
 # sha256 de uv.lock, para CPython 3.14 en x86_64 (glibc 2.44); se instalan sin pip ni red con
-# scripts/instala_wheels.py en /usr/lib/naranjos-asistente. Ningún modelo va en el paquete: se
-# descargan al usarlos, preguntando antes.
+# scripts/instala_wheels.py en /usr/lib/naranjos-asistente. PyAV (FFmpeg) no va: naranjos/av lo
+# sustituye (ver NOTICE). Ningún modelo va en el paquete: se descargan al usarlos, preguntando antes.
 pkgname=naranjos-asistente
 pkgver={pkgver}
 pkgrel=1
@@ -144,6 +148,7 @@ package() {{
 NARANJOS_WHEELS
   python3 -I scripts/instala_wheels.py "$srcdir/wheels.txt" "$srcdir" "$site"
   cp -r src/asistente "$site/"
+  cp -r naranjos/av "$site/"
   python3 -I -m compileall -q -j 0 -s "$pkgdir" -p / "$site"
   install -Dm755 naranjos/naranjos-asistente "$pkgdir/usr/bin/naranjos-asistente"
   install -Dm644 naranjos/naranjos-asistente.desktop \\

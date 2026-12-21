@@ -3,6 +3,7 @@
 
 import importlib.util
 import subprocess  # nosec B404 - only runs bash -n on a generated file
+import sys
 import tomllib
 from pathlib import Path
 
@@ -77,7 +78,8 @@ def test_runtime_packages_follow_markers_and_skip_dev_tools():
     assert {"faster-whisper", "piper-tts", "onnxruntime", "sounddevice", "hf-xet"} <= by_name
     assert {"secretstorage", "jeepney"} <= by_name  # keyring on Linux
     assert not {"pytest", "ruff", "bandit", "pip-audit"} & by_name  # dev only
-    assert len(names) == 39  # the same set the 0.1.0 recipe shipped
+    assert len(names) == 38  # the 0.1.0 set minus av (FFmpeg stays out of NaranjOS)
+    assert "av" not in by_name  # faster-whisper only needs it to decode files: a stand-in ships
     assert not {"pywin32-ctypes", "colorama", "importlib-metadata"} & by_name  # other platforms
 
 
@@ -87,6 +89,7 @@ def test_every_runtime_package_has_a_wheel_for_naranjos():
         rn.pick_wheel(entry, TAGS)  # raises if one is missing
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="bash -n checks a NaranjOS recipe")
 def test_rendered_pkgbuild_is_valid_bash_and_pins_everything(tmp_path):
     wheels = [
         {
@@ -119,3 +122,4 @@ def test_rendered_pkgbuild_is_valid_bash_and_pins_everything(tmp_path):
         "/usr/share/naranjos/hypr/asistente.lua",
     ):
         assert f'"$pkgdir{installed}"' in text, installed
+    assert 'cp -r naranjos/av "$site/"' in text  # the stand-in for the left-out av wheel

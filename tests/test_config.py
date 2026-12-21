@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+from pathlib import Path
+
 import pytest
 
 from asistente import config, models
@@ -147,7 +149,7 @@ def test_servidor_section_parsed(tmp_path):
     cfg = load_config(_write(tmp_path, text))
     s = cfg.servidor
     assert s.binary == "/opt/llama/llama-server"
-    assert str(s.model_path).endswith("modelos/g.gguf") and "~" not in str(s.model_path)
+    assert s.model_path == Path.home() / "modelos" / "g.gguf"  # ~ expanded, any separator
     assert (s.threads, s.context, s.autostart) == (6, 4096, False)
 
 

@@ -34,7 +34,7 @@ Necesitas Python 3.11 a 3.14 y unos 6 GB libres para los modelos. En Mac, solo c
    (cada uno lo deja en su propio entorno, sin tocar el resto de tu Python):
 
    ```bash
-   pipx install "naranjos-asistente @ https://github.com/DYeicob/naranjos-asistente/archive/refs/tags/v0.1.1.tar.gz"
+   pipx install "naranjos-asistente @ https://github.com/DYeicob/naranjos-asistente/archive/refs/tags/v0.1.2.tar.gz"
    ```
 
    o lo mismo con `uv tool install`. pipx baja el código de esa versión desde GitHub y lo prepara
