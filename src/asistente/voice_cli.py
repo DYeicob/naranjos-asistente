@@ -9,17 +9,19 @@ from pathlib import Path
 from typing import Any
 
 from asistente import audio, models
-from asistente.audio import AudioError, AudioIn, AudioOut
+from asistente.audio import AudioError, AudioIn, AudioOut, levels
 from asistente.config import Config
 from asistente.models import ModelError
 from asistente.paths import data_dir
 from asistente.speaker import Embedder, SpeakerCheck, SpeakerError, load_profile
 from asistente.stt import Transcriber, failure_message
 from asistente.tts import TTSError, Voice
+from asistente.ventana import NullVentana
 
 _QUIT = {"q", "salir"}
 _YES = {"s", "si", "sí", "y", "yes"}
 NOT_HEARD = "No te he oído."
+LEVEL_STEP = 0.03  # seconds per level of the spoken answer
 
 
 def ask_yes(input_fn: Callable[[str], str], prompt: str = "¿Descargo? (s/n): ") -> bool:
@@ -43,8 +45,11 @@ def run_voice(
     input_fn: Callable[[str], str] = input,
     print_fn: Callable[[str], None] = print,
     speaker: Any = None,
+    ventana: Any = None,
 ) -> int:
+    ventana = ventana or NullVentana()
     while True:
+        ventana.estado("reposo")
         try:
             key = input_fn("Enter para hablar, q para salir: ")
         except (EOFError, KeyboardInterrupt):
@@ -53,6 +58,7 @@ def run_voice(
             return 0
 
         print_fn("Escuchando…")
+        ventana.estado("escuchando")
         try:
             audio = audio_in.record_utterance()
         except AudioError as exc:
@@ -62,6 +68,7 @@ def run_voice(
             print_fn(NOT_HEARD)
             continue
 
+        ventana.estado("pensando")
         try:
             text = transcriber.transcribe(audio)
         except Exception:  # noqa: BLE001 - a model failure must not end the session
@@ -74,7 +81,7 @@ def run_voice(
         print_fn(f"Tú: {text}")
         answer = agent.reply(text, voice_ok=owner_check(speaker, audio))
         print_fn(answer)
-        speak(voice, audio_out, answer, print_fn)
+        speak(voice, audio_out, answer, print_fn, ventana)
 
 
 def owner_check(speaker: Any, audio: Any) -> bool | None:
@@ -87,10 +94,20 @@ def owner_check(speaker: Any, audio: Any) -> bool | None:
         return None  # unusable voice print: the agent asks for a new enrolment
 
 
-def speak(voice: Any, audio_out: Any, text: str, print_fn: Callable[[str], None]) -> None:
+def speak(
+    voice: Any,
+    audio_out: Any,
+    text: str,
+    print_fn: Callable[[str], None],
+    ventana: Any = None,
+) -> None:
+    """Say ``text``; the leaf (if any) shows "hablando" with the level of the voice."""
     try:
         audio, rate = voice.synthesize(text)
         if len(audio):
+            if ventana is not None:
+                ventana.voz(levels(audio, rate, LEVEL_STEP), LEVEL_STEP)
+                ventana.estado("hablando")
             audio_out.play(audio, rate)
     except (TTSError, AudioError) as exc:
         print_fn(str(exc))
@@ -110,6 +127,7 @@ def build_voice_deps(
     input_fn: Callable[[str], str],
     print_fn: Callable[[str], None],
     listening: bool = False,
+    on_level: Callable[[float], None] | None = None,
 ) -> VoiceDeps | None:
     """Check audio, ask before downloading models, and build the voice components."""
     try:
@@ -146,6 +164,7 @@ def build_voice_deps(
             device=cfg.voz.input_device,
             silence_seconds=cfg.voz.silence_seconds,
             on_ready=None if listening else (lambda: print_fn("Ya puedes hablar.")),
+            on_level=on_level,
         ),
         transcriber=Transcriber(
             whisper_path,

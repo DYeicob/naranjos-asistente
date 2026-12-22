@@ -48,6 +48,12 @@ class VozConfig:
 
 
 @dataclass(frozen=True)
+class VentanaConfig:
+    hoja: bool = True  # draw Savia's leaf at the top of the window
+    animacion: bool = True  # animate it; false draws a still image of each state
+
+
+@dataclass(frozen=True)
 class Config:
     backend: Literal["local", "openrouter"]
     model: str
@@ -55,6 +61,7 @@ class Config:
     sites: dict[str, str] = field(default_factory=dict)
     voz: VozConfig = field(default_factory=VozConfig)
     servidor: ServerSettings = field(default_factory=ServerSettings)
+    ventana: VentanaConfig = field(default_factory=VentanaConfig)
 
 
 def load_config(path: Path | None = None) -> Config:
@@ -94,7 +101,20 @@ def load_config(path: Path | None = None) -> Config:
         sites=sites,
         voz=_load_voz(data.get("voz", {})),
         servidor=_load_servidor(data.get("servidor", {})),
+        ventana=_load_ventana(data.get("ventana", {})),
     )
+
+
+def _load_ventana(table: object) -> VentanaConfig:
+    if not isinstance(table, dict):
+        raise ConfigError("[ventana] debe ser una tabla")
+    values = {}
+    for key in ("hoja", "animacion"):
+        value = table.get(key, True)
+        if not isinstance(value, bool):
+            raise ConfigError(f"[ventana] {key} debe ser true o false")
+        values[key] = value
+    return VentanaConfig(**values)
 
 
 def _device(table: dict, key: str) -> int | str | None:

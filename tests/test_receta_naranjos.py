@@ -119,9 +119,13 @@ def test_rendered_pkgbuild_is_valid_bash_and_pins_everything(tmp_path):
         "/usr/bin/naranjos-asistente",
         "/usr/share/applications/naranjos-asistente.desktop",
         "/usr/share/icons/hicolor/scalable/apps/naranjos-asistente.svg",
+        "/usr/share/icons/hicolor/48x48/apps/naranjos-asistente.png",
+        "/usr/share/icons/hicolor/128x128/apps/naranjos-asistente.png",
+        "/usr/share/icons/hicolor/256x256/apps/naranjos-asistente.png",
         "/usr/share/naranjos/hypr/asistente.lua",
     ):
         assert f'"$pkgdir{installed}"' in text, installed
+    assert "naranjos/savia-icono.svg" in text  # the icon, not the animation's leaf
     assert 'cp -r naranjos/av "$site/"' in text
     assert (
         'ln -s naranjos-asistente "$pkgdir/usr/bin/savia"' in text

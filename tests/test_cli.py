@@ -521,3 +521,74 @@ def test_live_session_warns_before_offering_the_voice_models(tmp_path, monkeypat
     _forbid_downloads(monkeypatch)
     _code, out = _run_voice(tmp_path, monkeypatch, ["n"])
     assert any("RAM" in line for line in out)
+
+
+class _Window:
+    """Stands in for the leaf window: records what main asks of it."""
+
+    def __init__(self, out, **kw):
+        self.kw, self.out, self.events, self.closed = kw, out, [], False
+
+    def estado(self, name, quieto=False):
+        self.events.append((name, quieto))
+
+    def nivel(self, value):
+        pass
+
+    def voz(self, levels, step):
+        pass
+
+    def print(self, *values, **kw):
+        self.events.append(("print", values[0]))
+        self.out.append(values[0])
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.closed = True
+
+
+def _run_with_window(tmp_path, monkeypatch, argv, config_text=""):
+    monkeypatch.setenv("ASISTENTE_HOME", str(tmp_path))
+    (tmp_path / "config.toml").write_text('model = "m"\n' + config_text, encoding="utf-8")
+    out, made = [], []
+
+    def factory(**kw):
+        made.append(_Window(out, **kw))
+        return made[-1]
+
+    feed = iter(["hola", "salir"])
+    code = main(
+        argv,
+        input_fn=lambda p="": next(feed),
+        print_fn=out.append,
+        client=FakeClient(),
+        abrir_ventana=factory,
+    )
+    return code, made[0], out
+
+
+def test_text_mode_leaf_rests_still_thinks_and_rests_again_without_speaking(tmp_path, monkeypatch):
+    code, win, _ = _run_with_window(tmp_path, monkeypatch, [])
+    assert code == 0 and win.closed
+    states = [e for e in win.events if e[0] != "print"]
+    assert ("pensando", False) in states
+    assert all(e == ("reposo", True) for e in states if e[0] != "pensando")
+    assert not any(e[0] == "hablando" for e in states)
+    answer = win.events.index(("print", "Hola desde el modelo."))
+    assert win.events[answer - 1] == ("reposo", True)  # back to rest before the answer shows
+
+
+def test_window_gets_the_config_keys_and_the_no_logo_flag(tmp_path, monkeypatch):
+    _, win, _ = _run_with_window(
+        tmp_path, monkeypatch, ["--sin-logo"], "[ventana]\nhoja = false\nanimacion = false\n"
+    )
+    assert win.kw["sin_logo"] is True
+    assert (win.kw["hoja"], win.kw["animacion"]) == (False, False)
+
+
+def test_help_explains_the_no_logo_flag(capsys):
+    with pytest.raises(SystemExit):
+        main(["--help"])
+    assert "--sin-logo" in capsys.readouterr().out

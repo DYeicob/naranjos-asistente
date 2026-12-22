@@ -15,6 +15,7 @@ from typing import Any
 from asistente.audio import AudioError
 from asistente.confirm import parse_answer
 from asistente.stt import failure_message, log_failure
+from asistente.ventana import NullVentana
 from asistente.voice_cli import NOT_HEARD, owner_check, speak
 from asistente.wake import ENGLISH_PREFIXES, split_any
 
@@ -32,8 +33,10 @@ def run_listen(
     phrases: Sequence[str],
     print_fn: Callable[[str], None] = print,
     speaker: Any = None,
+    ventana: Any = None,
 ) -> int:
     loop = _Loop(agent, audio_in, transcriber, voice, audio_out, phrases, print_fn, speaker)
+    loop.ventana = ventana or loop.ventana
     try:
         return loop.run()
     except KeyboardInterrupt:
@@ -61,9 +64,11 @@ class _Loop:
         self.sleeping = f"[durmiendo] Di «{first}» para hablarme. Ctrl+C para salir."
         self.errors = 0
         self.silences = 0
+        self.ventana: Any = NullVentana()
 
     def run(self) -> int:
         self.print(self.sleeping)
+        self.ventana.estado("reposo")
         while True:
             try:
                 heard, audio = self._hear()
@@ -114,7 +119,8 @@ class _Loop:
 
     def _ask_for_command(self) -> tuple[str, Any]:
         self.print("Te escucho…")
-        speak(self.voice, self.audio_out, _ASK, self.print)
+        speak(self.voice, self.audio_out, _ASK, self.print, self.ventana)
+        self.ventana.estado("escuchando")
         try:
             command, audio = self._hear()
         except AudioError as exc:
@@ -123,24 +129,30 @@ class _Loop:
         if not command:
             self.print(NOT_HEARD)
             self.print(self.sleeping)
+            self.ventana.estado("reposo")
         return command, audio
 
     def _reply(self, command: str, audio: Any) -> None:
         self.print(f"Tú: {command}")
         self.print("[pensando]")
+        self.ventana.estado("pensando")
         answer = self.agent.reply(command, voice_ok=owner_check(self.speaker, audio))
         self.print(answer)
-        speak(self.voice, self.audio_out, answer, self.print)
+        speak(self.voice, self.audio_out, answer, self.print, self.ventana)
         self.silences = 0
-        if not self.agent.awaiting_confirmation:
+        if self.agent.awaiting_confirmation:
+            self.ventana.estado("escuchando")  # waiting for a yes or no
+        else:
             self.print(self.sleeping)
+            self.ventana.estado("reposo")
 
     def _cancel(self, message: str) -> None:
         self.agent.cancel_pending()
         self.silences = 0
         self.print(message)
-        speak(self.voice, self.audio_out, message, self.print)
+        speak(self.voice, self.audio_out, message, self.print, self.ventana)
         self.print(self.sleeping)
+        self.ventana.estado("reposo")
 
     def _audio_failed(self, exc: AudioError) -> bool:
         """Report an audio error; True when they keep happening and the loop should stop."""

@@ -154,8 +154,14 @@ NARANJOS_WHEELS
   ln -s naranjos-asistente "$pkgdir/usr/bin/savia"
   install -Dm644 naranjos/naranjos-asistente.desktop \\
     "$pkgdir/usr/share/applications/naranjos-asistente.desktop"
-  install -Dm644 naranjos/naranjos-asistente.svg \\
+  install -Dm644 naranjos/savia-icono.svg \\
     "$pkgdir/usr/share/icons/hicolor/scalable/apps/naranjos-asistente.svg"
+  install -Dm644 naranjos/iconos/naranjos-asistente-48.png \\
+    "$pkgdir/usr/share/icons/hicolor/48x48/apps/naranjos-asistente.png"
+  install -Dm644 naranjos/iconos/naranjos-asistente-128.png \\
+    "$pkgdir/usr/share/icons/hicolor/128x128/apps/naranjos-asistente.png"
+  install -Dm644 naranjos/iconos/naranjos-asistente-256.png \\
+    "$pkgdir/usr/share/icons/hicolor/256x256/apps/naranjos-asistente.png"
   install -Dm644 naranjos/asistente.lua "$pkgdir/usr/share/naranjos/hypr/asistente.lua"
   install -Dm644 LICENSE NOTICE -t "$pkgdir/usr/share/licenses/$pkgname/"
 }}

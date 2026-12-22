@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+import re
 from pathlib import Path
 
 import pytest
@@ -212,3 +213,26 @@ def test_owner_threshold_rejects_bad_values(tmp_path, value):
 def test_wake_phrase_must_have_comparable_letters(tmp_path):
     with pytest.raises(ConfigError, match="palabra_activacion"):
         load_config(_write(tmp_path, 'model = "m"\n[voz]\npalabra_activacion = "ßß"\n'))
+
+
+def test_window_defaults_draw_the_animated_leaf(tmp_path):
+    cfg = load_config(_write(tmp_path, ""))
+    assert (cfg.ventana.hoja, cfg.ventana.animacion) == (True, True)
+
+
+def test_window_keys_can_turn_the_leaf_off_or_still(tmp_path):
+    cfg = load_config(_write(tmp_path, "[ventana]\nhoja = false\nanimacion = false\n"))
+    assert (cfg.ventana.hoja, cfg.ventana.animacion) == (False, False)
+
+
+@pytest.mark.parametrize(
+    ("text", "key"),
+    [
+        ('[ventana]\nhoja = "si"\n', "hoja"),
+        ("[ventana]\nanimacion = 3\n", "animacion"),
+        ('ventana = "no"\n', "[ventana]"),
+    ],
+)
+def test_window_keys_must_be_booleans(tmp_path, text, key):
+    with pytest.raises(ConfigError, match=re.escape(key)):
+        load_config(_write(tmp_path, text))

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Savia">
+  <title>Savia</title>
+  <rect id="fondo" width="512" height="512" rx="112" fill="#121212"/>
+  <g id="savia-icono" transform="translate(16 -3.2) scale(1.2)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path id="contorno" d="M200 350 C60 310 50 130 200 40 C350 130 340 310 200 350Z" stroke="#B34A00" stroke-width="6"/>
+    <path id="tallo" d="M200 392 L200 350" stroke="#5BBF4A" stroke-width="12"/>
+    <path id="nervio" d="M200 350 L200 62" stroke="#FF6B00" stroke-width="9"/>
+    <circle id="nodo-nervio" cx="200" cy="56" r="11" fill="#FFB347" stroke="none"/>
+    <path id="vena-0" d="M200 310 L176 286 L161 276 L140 255" stroke="#FF6B00" stroke-width="9"/>
+    <path id="vena-1" d="M200 310 L224 286 L239 276 L260 255" stroke="#FF6B00" stroke-width="9"/>
+    <path id="vena-2" d="M200 262 L166 228 L144.8 218 L115 188.2" stroke="#FF6B00" stroke-width="9"/>
+    <path id="vena-3" d="M200 262 L234 228 L255.2 218 L285 188.2" stroke="#FF6B00" stroke-width="9"/>
+    <path id="vena-4" d="M200 214 L168 182 L148 172 L120 144" stroke="#FF6B00" stroke-width="9"/>
+    <path id="vena-5" d="M200 214 L232 182 L252 172 L280 144" stroke="#FF6B00" stroke-width="9"/>
+    <path id="vena-6" d="M200 166 L176.8 142.8 L162.3 132.8 L142 112.5" stroke="#FF6B00" stroke-width="9"/>
+    <path id="vena-7" d="M200 166 L223.2 142.8 L237.7 132.8 L258 112.5" stroke="#FF6B00" stroke-width="9"/>
+    <path id="vena-8" d="M200 122 L185.6 107.6 L176.6 97.6 L164 85" stroke="#FF6B00" stroke-width="9"/>
+    <path id="vena-9" d="M200 122 L214.4 107.6 L223.4 97.6 L236 85" stroke="#FF6B00" stroke-width="9"/>
+    <circle id="nodo-0" cx="140" cy="255" r="11" fill="#FFB347" stroke="none"/>
+    <circle id="nodo-1" cx="260" cy="255" r="11" fill="#FFB347" stroke="none"/>
+    <circle id="nodo-2" cx="115" cy="188.2" r="11" fill="#FFB347" stroke="none"/>
+    <circle id="nodo-3" cx="285" cy="188.2" r="11" fill="#FFB347" stroke="none"/>
+    <circle id="nodo-4" cx="120" cy="144" r="11" fill="#FFB347" stroke="none"/>
+    <circle id="nodo-5" cx="280" cy="144" r="11" fill="#FFB347" stroke="none"/>
+    <circle id="nodo-6" cx="142" cy="112.5" r="11" fill="#FFB347" stroke="none"/>
+    <circle id="nodo-7" cx="258" cy="112.5" r="11" fill="#FFB347" stroke="none"/>
+    <circle id="nodo-8" cx="164" cy="85" r="11" fill="#FFB347" stroke="none"/>
+    <circle id="nodo-9" cx="236" cy="85" r="11" fill="#FFB347" stroke="none"/>
+  </g>
+</svg>

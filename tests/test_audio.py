@@ -157,3 +157,18 @@ def test_missing_portaudio_hint_depends_on_the_system():
         hint = audio.portaudio_hint(system)
         assert "pipx reinstall naranjos-asistente" in hint and "uv sync" in hint
         assert "libportaudio2" not in hint
+
+
+def test_record_reports_the_level_of_every_block():
+    seen = []
+    AudioIn(sd_module=FakeSD(blocks=_voice(1.0)), on_level=seen.append).record_utterance()
+    assert len(seen) >= SR // BLOCK
+    assert seen[0] == pytest.approx(0.1)
+    assert seen[-1] == 0.0  # the silence at the end
+
+
+def test_levels_gives_the_rms_of_each_30_ms_slice():
+    rate = 1000
+    data = np.concatenate([np.full(30, 0.5), np.zeros(30), np.full(10, 0.2)]).astype(np.float32)
+    assert audio.levels(data, rate) == pytest.approx([0.5, 0.0])  # the short tail is dropped
+    assert audio.levels(np.zeros(0, dtype=np.float32), rate) == []

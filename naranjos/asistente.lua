@@ -5,7 +5,7 @@
 -- Super + A abre el asistente en modo texto (no usa el micrófono). Manos libres, a mano:
 --   naranjos-asistente --escucha   (o «Manos libres» en el lanzador)
 
-hl.bind("SUPER + A", hl.dsp.exec_cmd("foot --hold --app-id=naranjos-asistente --title=Savia naranjos-asistente"))
+hl.bind("SUPER + A", hl.dsp.exec_cmd("foot --hold --app-id=naranjos-asistente --title=Savia -o font=monospace:size=8 -o colors-dark.alpha=1.0 -W 90x36 naranjos-asistente"))
 
 hl.window_rule({
     name   = "asistente-naranjos",

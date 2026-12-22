@@ -64,12 +64,14 @@ class AudioIn:
         sd_module: Any = None,
         silence_seconds: float = 1.5,
         on_ready: Callable[[], None] | None = None,
+        on_level: Callable[[float], None] | None = None,
     ) -> None:
         self._device = device
         self._rate = sample_rate
         self._sd = sd_module
         self._silence_seconds = silence_seconds
         self._on_ready = on_ready
+        self._on_level = on_level  # RMS of each block, for Savia's leaf
 
     def record_utterance(self) -> np.ndarray | None:
         """Record until the user stops talking. None if nothing was heard."""
@@ -90,6 +92,8 @@ class AudioIn:
                     data, _overflowed = stream.read(BLOCK_FRAMES)
                     block = np.asarray(data, dtype=np.float32).reshape(-1)
                     blocks.append(block)
+                    if self._on_level:
+                        self._on_level(_rms(block))
                     status = detector.feed(block)
                     if status == "done":
                         return np.concatenate(blocks)
@@ -99,6 +103,21 @@ class AudioIn:
             raise AudioError(
                 "No puedo usar el micrófono. Comprueba que está conectado y que no lo usa otra aplicación."
             ) from None
+
+
+def _rms(block: np.ndarray) -> float:
+    return float(np.sqrt(np.mean(np.square(block, dtype=np.float64)))) if len(block) else 0.0
+
+
+def levels(audio: np.ndarray, sample_rate: int, step: float = 0.03) -> list[float]:
+    """RMS of each ``step``-second slice (a short tail is dropped, unless it is all there is)."""
+    data = np.asarray(audio, dtype=np.float32).reshape(-1)
+    size = max(1, int(sample_rate * step))
+    count = len(data) // size
+    if count == 0:
+        return [_rms(data)] if len(data) else []
+    slices = data[: count * size].reshape(count, size).astype(np.float64)
+    return np.sqrt(np.mean(np.square(slices), axis=1)).tolist()
 
 
 class AudioOut:

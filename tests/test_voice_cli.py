@@ -268,3 +268,44 @@ def test_transcription_failure_is_logged_and_the_loop_continues(tmp_path, monkey
     assert any("No he podido transcribir" in line and "errores.log" in line for line in rig.out)
     assert "RuntimeError: boom" in (tmp_path / "errores.log").read_text(encoding="utf-8")
     assert "reply" not in rig.events
+
+
+class Window:
+    """Records the leaf states in the rig's shared event list."""
+
+    def __init__(self, events):
+        self.events = events
+
+    def estado(self, name, quieto=False):
+        self.events.append(f"[{name}]")
+
+    def voz(self, levels, step):
+        self.events.append(f"voz {len(levels)}")
+
+
+def test_leaf_follows_the_voice_turn():
+    rig = Rig(heard=[AUDIO], texts=["hola"], answers=["Buenas."])
+    feed = iter(["", "q"])
+    run_voice(
+        rig,
+        rig,
+        rig,
+        rig,
+        rig,
+        input_fn=lambda p="": next(feed),
+        print_fn=rig.out.append,
+        ventana=Window(rig.events),
+    )
+    assert rig.events == [
+        "[reposo]",
+        "[escuchando]",
+        "record",
+        "[pensando]",
+        "transcribe",
+        "reply",
+        "synth",
+        "voz 1",
+        "[hablando]",
+        "play",
+        "[reposo]",
+    ]

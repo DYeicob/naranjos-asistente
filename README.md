@@ -161,6 +161,29 @@ uv run keyring set asistente openrouter
 
 Si lo instalaste con pipx: `pipx run keyring set asistente openrouter`.
 
+## La hoja de Savia
+
+Arriba de la ventana se dibuja la hoja de Savia, que se mueve según lo que está haciendo:
+respira despacio cuando espera, las venas se encienden con tu voz mientras te escucha, un pulso
+salta de vena en vena mientras piensa, y los pulsos suben del tallo al ritmo de su voz cuando
+habla. En modo texto se queda quieta mientras escribes, se anima mientras piensa y vuelve a
+quedarse quieta cuando llega la respuesta. La conversación hace scroll debajo.
+
+Sale en terminales que anuncian color de 24 bits (`COLORTERM=truecolor` o `24bit`, como foot, la
+ventana de Savia en NaranjOS) con 30 líneas o más y el ancho de la hoja: 16 líneas de alto, y 20
+desde 40 líneas. Si la ventana es más pequeña, la salida no es un terminal (una tubería, una
+redirección) o es Windows, no se dibuja y todo queda como antes. Si en tu terminal sale con
+cuadros en vez de puntos, a tu fuente le faltan los caracteres braille: quítala con `--sin-logo`
+o con `hoja = false`.
+
+```toml
+[ventana]
+hoja = true          # false: sin hoja
+animacion = true     # false: hoja quieta, con la imagen de cada estado
+```
+
+`--sin-logo` la quita solo esa vez, aunque `hoja` sea `true`.
+
 ## Voz
 
 ```bash

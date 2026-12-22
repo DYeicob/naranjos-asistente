@@ -294,3 +294,68 @@ def test_the_command_after_an_english_wake_alone_is_heard_in_spanish():
 def test_sleeping_line_names_savia():
     _, _, printed = _run_savia([], [])
     assert "Oye Savia" in printed[0]
+
+
+class Window:
+    def __init__(self):
+        self.states = []
+
+    def estado(self, name, quieto=False):
+        if not self.states or self.states[-1] != name:
+            self.states.append(name)
+
+    def voz(self, levels, step):
+        pass
+
+
+def _states(mic_script, texts, agent=None):
+    win = Window()
+    run_listen(
+        agent or Agent(),
+        Mic(mic_script),
+        STT(texts),
+        Voice(),
+        Out(),
+        ("oye naranjos",),
+        lambda s: None,
+        ventana=win,
+    )
+    return win.states
+
+
+def test_leaf_stays_at_rest_while_asleep_even_when_it_hears_speech():
+    assert _states([_SPEECH, _SPEECH], ["qué hora es", "hola"]) == ["reposo"]
+
+
+def test_leaf_thinks_and_speaks_after_the_wake_phrase():
+    assert _states([_SPEECH], ["Oye naranjos, ¿qué hora es?"]) == [
+        "reposo",
+        "pensando",
+        "hablando",
+        "reposo",
+    ]
+
+
+def test_leaf_listens_after_a_bare_wake_phrase():
+    assert _states([_SPEECH, _SPEECH], ["Oye naranjos.", "abre campus"]) == [
+        "reposo",
+        "hablando",
+        "escuchando",
+        "pensando",
+        "hablando",
+        "reposo",
+    ]
+
+
+def test_leaf_listens_while_waiting_for_a_yes_or_no():
+    agent = Agent(answers=["¿Lo hago?", "Hecho."], pending_after={1})
+    states = _states([_SPEECH, _SPEECH], ["oye naranjos abre x", "sí"], agent)
+    assert states == [
+        "reposo",
+        "pensando",
+        "hablando",
+        "escuchando",
+        "pensando",
+        "hablando",
+        "reposo",
+    ]

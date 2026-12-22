@@ -20,6 +20,7 @@ from asistente.models import ModelError
 from asistente.paths import data_dir
 from asistente.server import LocalServer, ModelMissingError, ServerError
 from asistente.tools import Registry, abrir_web, hora, tiempo
+from asistente.ventana import abrir, rms_to_level
 from asistente.voice_cli import (
     PROFILE_FILE,
     VoiceDeps,
@@ -45,6 +46,7 @@ def main(
     client: ChatLike | None = None,
     voice_deps: VoiceDeps | None = None,
     server: Any = None,
+    abrir_ventana: Callable[..., Any] = abrir,
 ) -> int:
     parser = argparse.ArgumentParser(
         prog="naranjos-asistente",
@@ -63,6 +65,11 @@ def main(
     )
     mode.add_argument(
         "--alta-voz", action="store_true", help="registrar tu voz para confirmar acciones por voz"
+    )
+    parser.add_argument(
+        "--sin-logo",
+        action="store_true",
+        help="no dibujar la hoja de Savia arriba de la ventana (ver [ventana] en config.toml)",
     )
     args = parser.parse_args(argv)
 
@@ -106,7 +113,14 @@ def main(
             if not started:
                 print_fn("Uso el servidor del modelo que ya estaba en marcha.")
         mode = "escucha" if args.escucha else "voz" if args.voz else "texto"
-        return _run(cfg, mode, client, input_fn, print_fn, voice_deps)
+        window = abrir_ventana(
+            hoja=cfg.ventana.hoja,
+            animacion=cfg.ventana.animacion,
+            sin_logo=args.sin_logo,
+            print_fn=print_fn,
+        )
+        with window:
+            return _run(cfg, mode, client, input_fn, window, voice_deps)
     finally:
         if server is not None:
             server.stop()
@@ -175,9 +189,10 @@ def _run(
     mode: str,
     client: ChatLike,
     input_fn: Callable[[str], str],
-    print_fn: Callable[[str], None],
+    window: Any,
     voice_deps: VoiceDeps | None,
 ) -> int:
+    print_fn = window.print
     registry = Registry()
     registry.register(hora.TOOL)
     registry.register(tiempo.make_tool())
@@ -192,7 +207,13 @@ def _run(
 
     if mode != "texto":
         listening = mode == "escucha"
-        deps = voice_deps or build_voice_deps(cfg, input_fn, print_fn, listening=listening)
+        deps = voice_deps or build_voice_deps(
+            cfg,
+            input_fn,
+            print_fn,
+            listening=listening,
+            on_level=lambda rms: window.nivel(rms_to_level(rms)),
+        )
         if deps is None:
             return 2
         if listening:
@@ -205,6 +226,7 @@ def _run(
                 cfg.voz.wake_phrases,
                 print_fn,
                 speaker=deps.speaker,
+                ventana=window,
             )
         return run_voice(
             agent,
@@ -215,10 +237,12 @@ def _run(
             input_fn,
             print_fn,
             speaker=deps.speaker,
+            ventana=window,
         )
 
     print_fn("Savia lista. Escribe «salir» para terminar.")
     while True:
+        window.estado("reposo", quieto=True)  # never redraw under what you type
         try:
             text = input_fn("> ").strip()
         except (EOFError, KeyboardInterrupt):
@@ -227,5 +251,8 @@ def _run(
             continue
         if text.lower() in _EXIT_WORDS:
             break
-        print_fn(agent.reply(text))
+        window.estado("pensando")
+        answer = agent.reply(text)
+        window.estado("reposo", quieto=True)  # no "hablando" in text mode
+        print_fn(answer)
     return 0
