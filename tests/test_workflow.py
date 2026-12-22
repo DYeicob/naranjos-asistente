@@ -35,7 +35,7 @@ def test_runs_only_for_version_tags():
 
 
 def test_build_waits_for_tests_and_scanners():
-    assert set(JOBS) == {"pruebas", "escaneres", "construccion"}
+    assert set(JOBS) == {"pruebas", "pruebas-macos", "escaneres", "construccion"}
     assert _needs("construccion") == {"pruebas", "escaneres"}
 
 
@@ -49,9 +49,23 @@ def test_nothing_is_uploaded_and_permissions_are_read_only():
 
 
 def test_tests_run_on_three_systems_and_both_ends_of_python():
-    matrix = JOBS["pruebas"]["strategy"]["matrix"]
-    assert set(matrix["os"]) == {"ubuntu-latest", "windows-latest", "macos-latest"}
-    assert set(matrix["python"]) == {"3.11", "3.14"}
+    for name, systems in (
+        ("pruebas", {"ubuntu-latest", "windows-latest"}),
+        ("pruebas-macos", {"macos-latest"}),
+    ):
+        matrix = JOBS[name]["strategy"]["matrix"]
+        assert set(matrix["os"]) == systems, name
+        assert set(matrix["python"]) == {"3.11", "3.14"}, name
+    assert JOBS["pruebas-macos"]["steps"] == JOBS["pruebas"]["steps"]  # same tests
+
+
+def test_macos_runners_that_never_start_do_not_block_the_build():
+    # GitHub often has no macOS runner free: the job then fails after 15 min without running.
+    macos = JOBS["pruebas-macos"]
+    assert macos["continue-on-error"] is True
+    assert macos["timeout-minutes"] <= 30
+    assert "pruebas-macos" not in JOBS["construccion"]["needs"]
+    assert set(JOBS["construccion"]["needs"]) == {"pruebas", "escaneres"}
 
 
 def test_build_stops_when_the_tag_and_version_differ():

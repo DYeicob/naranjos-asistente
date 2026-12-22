@@ -236,3 +236,21 @@ def test_window_keys_can_turn_the_leaf_off_or_still(tmp_path):
 def test_window_keys_must_be_booleans(tmp_path, text, key):
     with pytest.raises(ConfigError, match=re.escape(key)):
         load_config(_write(tmp_path, text))
+
+
+def test_apps_are_desktop_ids_or_bare_program_names(tmp_path):
+    text = 'model = "m"\n[apps]\nfirefox = "firefox.desktop"\nterminal = "foot"\n'
+    assert load_config(_write(tmp_path, text)).apps == {
+        "firefox": "firefox.desktop",
+        "terminal": "foot",
+    }
+    assert load_config(_write(tmp_path, 'model = "m"\n')).apps == {}
+
+
+@pytest.mark.parametrize(
+    "target", ["foot -e rm -rf ~", "sh -c x", "../x", "/usr/bin/foot", "a;b", "", "x" * 200]
+)
+def test_apps_never_carry_arguments_or_paths(tmp_path, target):
+    with pytest.raises(ConfigError) as exc:
+        load_config(_write(tmp_path, f'model = "m"\n[apps]\nmal = "{target}"\n'))
+    assert "«mal»" in str(exc.value)

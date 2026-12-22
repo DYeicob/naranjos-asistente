@@ -7,7 +7,7 @@ import sqlite3
 import pytest
 
 from asistente.actionlog import ActionLog
-from asistente.agent import Agent
+from asistente.agent import SYSTEM_PROMPT, Agent
 from asistente.confirm import Confirmer, Pending
 from asistente.llm import LLMError
 from asistente.tools import Registry, Tool
@@ -291,3 +291,101 @@ def test_strangers_request_then_owner_request_needs_the_owners_yes(tmp_path):
     env.agent.reply("abre example", voice_ok=True)
     assert env.agent.reply("sí, confirmo", voice_ok=True) == "Abierto."
     assert env.opened == ["https://example.net"]
+
+
+# --- quick commands, before the model ---------------------------------------------------
+
+
+def _quick_env(tmp_path, quick, require_voice=False):
+    env = Env(tmp_path, [AssertionError("the model must not be called")])
+    env.agent = Agent(
+        env.client,
+        env.registry,
+        env.confirmer,
+        ActionLog(env.db),
+        require_voice=require_voice,
+        quick=quick,
+    )
+    return env
+
+
+def test_a_quick_command_is_answered_without_the_model_and_logged(tmp_path):
+    env = _quick_env(tmp_path, lambda text: "Subo el volumen." if text == "sube" else None)
+    assert env.agent.reply("sube") == "Subo el volumen."
+    assert env.client.calls == []
+    assert ActionLog(env.db).recent(1)[0]["tool"] == "rapida"
+
+
+def test_anything_else_still_goes_to_the_model(tmp_path):
+    env = Env(tmp_path, [say("Hola.")])
+    env.agent = Agent(
+        env.client, env.registry, env.confirmer, ActionLog(env.db), quick=lambda t: None
+    )
+    assert env.agent.reply("hola") == "Hola."
+
+
+def test_power_off_waits_for_a_yes(tmp_path):
+    done = []
+    pending = Pending(
+        say="Voy a apagar el equipo. ¿Lo hago?", run=lambda: done.append(1) or "Apagando."
+    )
+    env = _quick_env(tmp_path, lambda text: pending if text == "apaga" else None)
+    assert (
+        env.agent.reply("apaga")
+        == "Voy a apagar el equipo. ¿Lo hago? Di sí para confirmar o no para cancelar."
+    )
+    assert done == []
+    assert env.agent.reply("no") == "Cancelado."
+    assert done == []
+    env.agent.reply("apaga")
+    assert env.agent.reply("sí") == "Apagando."
+    assert done == [1]
+
+
+def test_by_voice_power_off_also_needs_the_owners_voice(tmp_path):
+    done = []
+    pending = Pending(
+        say="Voy a apagar el equipo. ¿Lo hago?", run=lambda: done.append(1) or "Apagando."
+    )
+    env = _quick_env(
+        tmp_path, lambda text: pending if text == "apaga" else None, require_voice=True
+    )
+    env.agent.reply("apaga", voice_ok=False)
+    assert "No reconozco tu voz" in env.agent.reply("sí, confirmo", voice_ok=True)
+    assert done == []
+    env.agent.reply("apaga", voice_ok=True)
+    assert env.agent.reply("sí, confirmo", voice_ok=True) == "Apagando."
+    assert done == [1]
+
+
+# --- memory: the user's words and the facts in the system message --------------------------
+
+
+def test_tools_can_read_what_the_user_said_this_turn(tmp_path):
+    heard = []
+    env = Env(tmp_path, [asks(call("oye", {})), say("Hecho.")])
+    env.registry.register(
+        Tool("oye", "oye", {"type": "object"}, lambda a: heard.append(env.agent.user_text) or "ok")
+    )
+    env.agent.reply("recuerda que vivo en Sevilla")
+    assert heard == ["recuerda que vivo en Sevilla"]
+
+
+def test_remembered_facts_go_in_the_system_message_of_each_turn(tmp_path):
+    facts = []
+    env = Env(tmp_path, [say("Vale."), say("En Sevilla.")])
+    env.agent = Agent(
+        env.client,
+        env.registry,
+        env.confirmer,
+        ActionLog(env.db),
+        context=lambda: "\n".join(facts),
+    )
+    env.agent.reply("hola")
+    assert env.client.calls[0][0]["content"] == SYSTEM_PROMPT
+    facts.append("- Vive en Sevilla")
+    env.agent.reply("¿dónde vivo?")
+    system = env.client.calls[1][0]
+    assert system["role"] == "system"
+    assert system["content"].startswith(SYSTEM_PROMPT)
+    assert system["content"].endswith("- Vive en Sevilla")

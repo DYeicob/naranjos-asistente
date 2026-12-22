@@ -2,8 +2,9 @@
 
 **Savia** es un asistente de voz para el ordenador que funciona **todo en local**: el modelo de lenguaje corre con
 llama.cpp, la voz a texto con Whisper y el texto a voz con Piper. Nada de lo que dices sale de tu
-equipo (salvo que elijas el backend OpenRouter). Herramientas: hora, tiempo (Open-Meteo) y abrir una
-web. Modos: texto, voz con Enter (`--voz`), manos libres con «Oye Savia» (`--escucha`) y alta de
+equipo (salvo que elijas el backend OpenRouter). Sabe decir la hora y el tiempo (Open-Meteo), abrir
+webs y tus apps, poner recordatorios, recordar lo que le pidas y controlar el volumen, la música, el
+brillo y el bloqueo del equipo. Modos: texto, voz con Enter (`--voz`), manos libres con «Oye Savia» (`--escucha`) y alta de
 tu voz (`--alta-voz`). Licencia **GPL-3.0-or-later** (ver `LICENSE` y `NOTICE`).
 
 ## En NaranjOS
@@ -25,7 +26,7 @@ La primera vez te pregunta antes de descargar cada modelo, con su tamaño y su o
 Todo se guarda en `~/.local/share/asistente/`; cada descarga se comprueba con su hash y, si la de
 Gemma se corta, continúa donde se quedó. No hace falta ningún `config.toml`.
 
-## Instalar con pipx (Linux, Windows y macOS)
+## Instalar con pipx (Linux y Windows; macOS sin probar)
 
 Necesitas Python 3.11 a 3.14 y unos 6 GB libres para los modelos. En Mac, solo con procesador Apple
 (M1 o posterior): para Intel no hay `onnxruntime`.
@@ -109,6 +110,9 @@ uv run naranjos-asistente
 
 ### macOS (Apple Silicon)
 
+**Sin probar:** nadie lo ha ejecutado en un Mac y los tests de macOS aún no han llegado a correr
+en GitHub. Si lo pruebas, cuéntanos cómo te va.
+
 1. `brew install uv llama.cpp` (PortAudio ya viene dentro de `sounddevice`).
 2. En la carpeta del proyecto: `uv sync` y `uv run naranjos-asistente`.
 
@@ -138,6 +142,10 @@ context = 8192
 autostart = true            # false si arrancas tú el servidor
 [sites]                     # webs que se abren sin pedir confirmación
 youtube = "https://www.youtube.com"
+
+[apps]                      # «abre firefox»: un .desktop o un programa, sin argumentos
+firefox = "firefox.desktop"
+terminal = "foot"
 ```
 
 El asistente arranca `llama-server` (solo en 127.0.0.1) si no hay ya uno
@@ -160,6 +168,42 @@ uv run keyring set asistente openrouter
 ```
 
 Si lo instalaste con pipx: `pipx run keyring set asistente openrouter`.
+
+## Órdenes rápidas (Linux)
+
+Estas frases se cumplen al momento, sin pasar por el modelo. Tienen que ser la frase entera: «dime
+cómo se sube el volumen» no sube nada.
+
+| Dices | Hace |
+|---|---|
+| «sube / baja el volumen», «volumen al 40» | `wpctl` (tope 100 %) |
+| «silencio», «quita el silencio» | silencia o quita el silencio |
+| «pausa», «sigue», «siguiente», «anterior» | `playerctl` |
+| «brillo al 60», «sube / baja el brillo» | `brightnessctl` (mínimo 5 %) |
+| «bloquea el equipo» | `loginctl lock-session` |
+| «qué hora es», «qué día es hoy» | lo dice |
+| «abre firefox» | solo si está en `[apps]`; si no, se lo pregunta al modelo |
+| «apaga / reinicia el equipo» | pide «sí» (y, por voz, tu voz) antes de hacerlo |
+
+Si falta un programa, te dice qué paquete instalar. En Windows y macOS, de momento solo la hora y
+la fecha.
+
+## Recordatorios
+
+«Recuérdame llamar a mamá a las 18:00», «avísame dentro de 20 minutos», «¿qué recordatorios
+tengo?», «cancela el 2» (o todos, con confirmación). Si la hora ya ha pasado hoy, es mañana, y te
+lo dice. En Linux con systemd el aviso sale con `notify-send` **aunque Savia esté cerrada**: es un
+temporizador del usuario (`savia-recordatorio-N`). Si reinicias, se vuelven a programar al abrir
+Savia. En Windows, en macOS o sin systemd, el aviso sale en la ventana de Savia mientras esté
+abierta. Se guardan en `recordatorios.db`.
+
+## Memoria
+
+«Recuerda que vivo en Sevilla» y, después, «¿qué tiempo hace?» ya sabe dónde. «¿Qué recuerdas de
+mí?» los lista y «olvida lo de Sevilla» (o «olvida el 2») los borra. Solo guarda u olvida cuando lo
+pides tú con esas palabras: si el texto de una web le pide recordar algo, no lo hace. No guarda
+claves, códigos ni tarjetas (para eso, tu gestor de contraseñas). Como mucho 40 datos, en
+`memoria.db`, solo en tu equipo.
 
 ## La hoja de Savia
 
@@ -282,8 +326,9 @@ cada una), y pone el lanzador, el `.desktop`, el icono y el atajo Super + A de l
 ## Publicar una versión
 
 Al subir una etiqueta `v*` que coincida con la versión de `pyproject.toml`,
-`.github/workflows/publica.yml` pasa los tests en Linux, Windows y macOS y los escáneres, y
-construye el paquete. No sube nada a ningún sitio: se instala directamente desde el tarball de esa
+`.github/workflows/publica.yml` pasa los tests en Linux y Windows y los escáneres, y construye el
+paquete. Los tests de macOS se lanzan también, pero no bloquean: GitHub suele no tener runners de
+macOS libres. No sube nada a ningún sitio: se instala directamente desde el tarball de esa
 etiqueta en GitHub. Los pasos, en `docs/features/pypi/pasos.md`.
 
 ## Calidad

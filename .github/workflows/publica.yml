@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Checks a version when its tag (v*) is pushed: tests on Linux, Windows and macOS + scanners,
+# Checks a version when its tag (v*) is pushed: tests on Linux and Windows (macOS when a runner
+# is free, without blocking) + scanners,
 # then the tag must match pyproject.toml and the package must build. Nothing is uploaded:
 # people install straight from the tag's tarball on GitHub (see README).
 name: Comprueba la versión
@@ -16,7 +17,29 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.14"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.15"
+      - run: uv sync --frozen --python ${{ matrix.python }}
+      - run: uv run --frozen pytest -q
+
+  # GitHub often has no macOS runner free and the job dies after 15 min without running a step.
+  # It still runs when a runner shows up, but it never blocks the build: macOS is "untested"
+  # in the README until it goes green.
+  pruebas-macos:
+    continue-on-error: true
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest]
         python: ["3.11", "3.14"]
     runs-on: ${{ matrix.os }}
     steps:

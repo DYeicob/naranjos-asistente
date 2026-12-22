@@ -13,6 +13,7 @@ Rules enforced here, in code (not by trusting the model):
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from typing import Any, Protocol
 
 from asistente.actionlog import ActionLog
@@ -56,6 +57,8 @@ class Agent:
         log: ActionLog,
         max_rounds: int = 6,
         require_voice: bool = False,
+        quick: Callable[[str], str | Pending | None] | None = None,
+        context: Callable[[], str] | None = None,
     ) -> None:
         self._client = client
         self._registry = registry
@@ -64,6 +67,9 @@ class Agent:
         self._max_rounds = max_rounds
         self._pending_tool = ""
         self._require_voice = require_voice
+        self._quick = quick  # quick commands, answered before (and without) the model
+        self._context = context  # remembered facts, added to the system message each turn
+        self.user_text = ""  # what the user said this turn: tools check it, never the model's text
         self._voice_ok: bool | None = None  # who spoke the current request
         self._pending_voice_ok: bool | None = None  # who spoke the request being confirmed
         self._history: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT}]
@@ -82,10 +88,19 @@ class Agent:
     def reply(self, user_text: str, voice_ok: bool | None = None) -> str:
         """Answer one turn. ``voice_ok``: the owner's voice was recognised (None: no profile)."""
         self._voice_ok = voice_ok
+        self.user_text = user_text
         resolved = self._resolve_pending(user_text)
         if resolved is not None:
             return resolved
+        quick = self._quick(user_text) if self._quick else None
+        if quick is not None:
+            return self._answer_quick(user_text, quick)
         self._history.append({"role": "user", "content": user_text})
+        extra = self._context() if self._context else ""
+        self._history[0] = {
+            "role": "system",
+            "content": f"{SYSTEM_PROMPT}\n\n{extra}" if extra else SYSTEM_PROMPT,
+        }
         for _ in range(self._max_rounds):
             try:
                 msg = self._client.chat(self._history, self._registry.schemas())
@@ -107,6 +122,21 @@ class Agent:
                 ask = _MSG_CONFIRM_VOICE if self._require_voice else _MSG_CONFIRM
                 return f"{pending.say} {ask}"
         return _MSG_GAVE_UP
+
+    def _answer_quick(self, user_text: str, outcome: str | Pending) -> str:
+        if isinstance(outcome, Pending):
+            self._confirmer.hold(outcome)
+            self._pending_tool = "rapida"
+            self._pending_voice_ok = self._voice_ok
+            self._log.log("rapida", {"texto": user_text}, "pendiente de confirmar")
+            ask = _MSG_CONFIRM_VOICE if self._require_voice else _MSG_CONFIRM
+            answer = f"{outcome.say} {ask}"
+        else:
+            self._log.log("rapida", {"texto": user_text}, outcome)
+            answer = outcome
+        self._history.append({"role": "user", "content": user_text})
+        self._history.append({"role": "assistant", "content": answer})
+        return answer
 
     def _resolve_pending(self, user_text: str) -> str | None:
         if self._confirmer.pending is None:

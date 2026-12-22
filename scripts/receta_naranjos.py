@@ -132,6 +132,12 @@ url='https://github.com/DYeicob/naranjos-asistente'
 license=('GPL-3.0-or-later')
 # El entorno solo vale para Python 3.14: al pasar a 3.15 hay que regenerar la receta.
 depends=('python>=3.14' 'python<3.15' 'llama.cpp' 'portaudio' 'foot')
+# Savia works without these; when one is missing it says which package to install.
+optdepends=('libnotify: avisos de los recordatorios con Savia cerrada'
+            'wireplumber: «sube el volumen», «silencio»'
+            'playerctl: «pausa», «siguiente»'
+            'brightnessctl: «brillo al 60»'
+            'gtk3: «abre <app>» con un .desktop')
 options=('!strip' '!debug')
 source=("naranjos-asistente-$pkgver.tar.gz::{tarball_url}"
 {sources})

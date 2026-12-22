@@ -56,7 +56,7 @@ def test_dependencies_match_uv_lock():
 
 
 def test_version_matches_package():
-    assert PYPROJECT["project"]["version"] == asistente.__version__ == "0.1.5"
+    assert PYPROJECT["project"]["version"] == asistente.__version__ == "0.1.6"
 
 
 @pytest.mark.skipif(shutil.which("uv") is None, reason="needs uv to build")
@@ -65,12 +65,12 @@ def test_built_wheel_and_sdist_contain_only_the_package(tmp_path):
         ["uv", "build", "--quiet", "--out-dir", str(tmp_path), str(ROOT)],
         check=True,
     )
-    wheel = tmp_path / "naranjos_asistente-0.1.5-py3-none-any.whl"
-    sdist = tmp_path / "naranjos_asistente-0.1.5.tar.gz"
+    wheel = tmp_path / "naranjos_asistente-0.1.6-py3-none-any.whl"
+    sdist = tmp_path / "naranjos_asistente-0.1.6.tar.gz"
     assert wheel.is_file() and sdist.is_file()
 
     tops = {n.split("/")[0] for n in zipfile.ZipFile(wheel).namelist()}
-    assert tops == {"asistente", "naranjos_asistente-0.1.5.dist-info"}
+    assert tops == {"asistente", "naranjos_asistente-0.1.6.dist-info"}
     assert "asistente/savia-hoja.svg" in zipfile.ZipFile(wheel).namelist()  # leaf data file
     licenses = {n for n in zipfile.ZipFile(wheel).namelist() if "/licenses/" in n and n[-1] != "/"}
     assert {Path(n).name for n in licenses} == {"LICENSE", "NOTICE"}

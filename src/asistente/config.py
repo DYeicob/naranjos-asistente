@@ -7,6 +7,7 @@ the user's data folder.
 
 from __future__ import annotations
 
+import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -36,6 +37,9 @@ class ConfigError(Exception):
 _STT_MODELS = ("tiny", "base", "small")
 
 
+_APP = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,99}")  # one word: no spaces, slashes or ;
+
+
 @dataclass(frozen=True)
 class VozConfig:
     stt_model: str = "small"
@@ -59,6 +63,7 @@ class Config:
     model: str
     base_url: str
     sites: dict[str, str] = field(default_factory=dict)
+    apps: dict[str, str] = field(default_factory=dict)  # «abre <nombre>»: .desktop id or program
     voz: VozConfig = field(default_factory=VozConfig)
     servidor: ServerSettings = field(default_factory=ServerSettings)
     ventana: VentanaConfig = field(default_factory=VentanaConfig)
@@ -94,11 +99,21 @@ def load_config(path: Path | None = None) -> Config:
     for name, url in sites.items():
         if not isinstance(url, str) or validate_url(url) is None:
             raise ConfigError(f"La web «{name}» no es una URL https válida")
+    apps = data.get("apps", {})
+    if not isinstance(apps, dict):
+        raise ConfigError("[apps] debe ser una tabla de nombre = programa")
+    for name, target in apps.items():
+        if not isinstance(target, str) or not _APP.fullmatch(target):
+            raise ConfigError(
+                f"La app «{name}» debe ser un .desktop (firefox.desktop) o el nombre de un "
+                "programa, sin argumentos ni rutas"
+            )
     return Config(
         backend="local" if backend == "ollama" else backend,
         model=model.strip(),
         base_url=base_url.rstrip("/"),
         sites=sites,
+        apps=apps,
         voz=_load_voz(data.get("voz", {})),
         servidor=_load_servidor(data.get("servidor", {})),
         ventana=_load_ventana(data.get("ventana", {})),

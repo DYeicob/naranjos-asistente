@@ -111,6 +111,9 @@ def test_rendered_pkgbuild_is_valid_bash_and_pins_everything(tmp_path):
     assert "license=('GPL-3.0-or-later')" in text
     assert "'python>=3.14' 'python<3.15'" in text
     assert "'llama.cpp'" in text and "'portaudio'" in text
+    # Reminders and quick commands use these when present and name the package when missing.
+    for opt in ("libnotify", "wireplumber", "playerctl", "brightnessctl", "gtk3"):
+        assert f"'{opt}: " in text.split("optdepends=(")[1].split(")\n")[0], opt
     assert "noextract=('demo-1.0-py3-none-any.whl')" in text
     assert f"'{'b' * 64}'" in text and f"'{H}'" in text
     assert "demo-1.0-py3-none-any.whl " + H in text  # the installer's own list

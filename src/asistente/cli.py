@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -16,10 +17,14 @@ from asistente.confirm import Confirmer
 from asistente.enroll import run_enroll
 from asistente.listen import run_listen
 from asistente.llm import ChatClient
+from asistente.memoria import Store as MemoryStore
+from asistente.memoria import context as memory_context
+from asistente.memoria import make_tools as memory_tools
 from asistente.models import ModelError
 from asistente.paths import data_dir
+from asistente.rapidas import make_handler
 from asistente.server import LocalServer, ModelMissingError, ServerError
-from asistente.tools import Registry, abrir_web, hora, tiempo
+from asistente.tools import Registry, abrir_web, hora, recordatorios, tiempo
 from asistente.ventana import abrir, rms_to_level
 from asistente.voice_cli import (
     PROFILE_FILE,
@@ -119,8 +124,12 @@ def main(
             sin_logo=args.sin_logo,
             print_fn=print_fn,
         )
-        with window:
-            return _run(cfg, mode, client, input_fn, window, voice_deps)
+        try:
+            with window:  # restores the terminal before the goodbye below
+                return _run(cfg, mode, client, input_fn, window, voice_deps)
+        except KeyboardInterrupt:  # Ctrl+C while thinking, listening or speaking
+            print_fn("Hasta luego.")
+            return 0
     finally:
         if server is not None:
             server.stop()
@@ -197,13 +206,41 @@ def _run(
     registry.register(hora.TOOL)
     registry.register(tiempo.make_tool())
     registry.register(abrir_web.make_tool(cfg.sites))
+    reminders = recordatorios.Store(data_dir() / "recordatorios.db")
+    scheduler = recordatorios.SystemdScheduler()
+    recordatorios.resync(reminders, scheduler, datetime.now())
+    for tool in recordatorios.make_tools(reminders, scheduler):
+        registry.register(tool)
+    notifier = recordatorios.Avisador(reminders, print_fn)
+    notifier.start()
+    try:
+        return _converse(cfg, mode, client, input_fn, window, voice_deps, registry)
+    finally:
+        notifier.stop()
+
+
+def _converse(
+    cfg: Config,
+    mode: str,
+    client: ChatLike,
+    input_fn: Callable[[str], str],
+    window: Any,
+    voice_deps: VoiceDeps | None,
+    registry: Registry,
+) -> int:
+    print_fn = window.print
+    memory = MemoryStore(data_dir() / "memoria.db")
     agent = Agent(
         client,
         registry,
         Confirmer(),
         ActionLog(data_dir() / "actions.db"),
         require_voice=mode != "texto",  # by voice, effects also need the owner's voice
+        quick=make_handler(cfg.apps),
+        context=lambda: memory_context(memory),
     )
+    for tool in memory_tools(memory, heard=lambda: agent.user_text):
+        registry.register(tool)
 
     if mode != "texto":
         listening = mode == "escucha"

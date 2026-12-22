@@ -7,10 +7,11 @@
 
 hl.bind("SUPER + A", hl.dsp.exec_cmd("foot --hold --app-id=naranjos-asistente --title=Savia -o font=monospace:size=8 -o colors-dark.alpha=1.0 -W 90x36 naranjos-asistente"))
 
+-- The window size comes from foot's -W 90x36 above (36 lines, room for the leaf), not from
+-- this rule. Hyprland 0.57 ignores percentages here; it takes "monitor_w*0.6 monitor_h*0.7".
 hl.window_rule({
     name   = "asistente-naranjos",
     match  = { class = "^naranjos-asistente$" },
     float  = true,
-    size   = "60% 70%",
     center = true,
 })

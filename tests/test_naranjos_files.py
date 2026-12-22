@@ -67,3 +67,12 @@ def test_png_icons_have_their_size():
         data = (NARANJOS / "iconos" / f"naranjos-asistente-{size}.png").read_bytes()
         assert data[:8] == b"\x89PNG\r\n\x1a\n"
         assert int.from_bytes(data[16:20], "big") == int.from_bytes(data[20:24], "big") == size
+
+
+def test_window_rule_leaves_the_size_to_foot():
+    # Hyprland 0.57 ignores "60% 70%" and would let a working size override foot's -W 90x36,
+    # which is what fits the 16-line leaf: the rule only floats and centres the window.
+    lua = (NARANJOS / "asistente.lua").read_text(encoding="utf-8")
+    rule = lua[lua.index("hl.window_rule") :]
+    assert "float  = true" in rule and "center = true" in rule
+    assert "size" not in rule

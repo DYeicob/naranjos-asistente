@@ -592,3 +592,80 @@ def test_help_explains_the_no_logo_flag(capsys):
     with pytest.raises(SystemExit):
         main(["--help"])
     assert "--sin-logo" in capsys.readouterr().out
+
+
+def test_ctrl_c_while_thinking_exits_cleanly_and_stops_the_server(tmp_path, monkeypatch):
+    class _Interrupted(FakeClient):
+        def chat(self, messages, tools):
+            raise KeyboardInterrupt  # Ctrl+C while the model answers
+
+    monkeypatch.setenv("ASISTENTE_HOME", str(tmp_path))
+    (tmp_path / "config.toml").write_text('model = "m"\n', encoding="utf-8")
+    server, out = _FakeServer(), []
+    code = main(
+        [], input_fn=lambda p="": "hola", print_fn=out.append, client=_Interrupted(), server=server
+    )
+    assert code == 0  # no traceback: same as Ctrl+C at the prompt
+    assert server.stopped
+    assert out[-1] == "Hasta luego."
+
+
+def test_ctrl_c_while_listening_in_voice_mode_exits_cleanly(tmp_path, monkeypatch):
+    class _Mic:
+        def record_utterance(self):
+            raise KeyboardInterrupt
+
+    deps = VoiceDeps(_Mic(), _FakeSTT(), _FakeVoice(), _FakeOut())
+    code, out = _run_voice(tmp_path, monkeypatch, [""], voice_deps=deps)
+    assert code == 0
+    assert out[-1] == "Hasta luego."
+
+
+def test_the_session_offers_the_reminder_tools(tmp_path, monkeypatch):
+    seen = []
+
+    class _Client(FakeClient):
+        def chat(self, messages, tools):
+            seen.extend(t["function"]["name"] for t in tools)
+            return super().chat(messages, tools)
+
+    _run(tmp_path, monkeypatch, 'model = "m"\n', ["hola", "salir"], _Client())
+    assert {"recordar", "recordatorios", "cancelar_recordatorio"} <= set(seen)
+    assert (tmp_path / "recordatorios.db").exists()
+
+
+def test_quick_commands_are_answered_in_the_session_without_the_model(tmp_path, monkeypatch):
+    client = FakeClient()
+    code, out = _run(tmp_path, monkeypatch, 'model = "m"\n', ["¿Qué hora es?", "salir"], client)
+    assert code == 0
+    assert any(line.startswith("Son las ") for line in out)
+    assert client.calls == []
+
+
+def test_the_session_remembers_facts_across_turns(tmp_path, monkeypatch):
+    import json as _json
+
+    class _Client(FakeClient):
+        def chat(self, messages, tools):
+            self.calls.append(messages[0]["content"])
+            if len(self.calls) == 1:
+                args = _json.dumps({"dato": "Vive en Sevilla"})
+                return {
+                    "role": "assistant",
+                    "content": "",
+                    "tool_calls": [
+                        {"id": "1", "function": {"name": "recordar_dato", "arguments": args}}
+                    ],
+                }
+            return {"role": "assistant", "content": "Vale."}
+
+    client = _Client()
+    _run(
+        tmp_path,
+        monkeypatch,
+        'model = "m"\n',
+        ["recuerda que vivo en Sevilla", "hola", "salir"],
+        client,
+    )
+    assert "Vive en Sevilla" in client.calls[-1]
+    assert (tmp_path / "memoria.db").exists()
