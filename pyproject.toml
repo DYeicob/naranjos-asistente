@@ -1,6 +1,6 @@
 [project]
 name = "naranjos-asistente"
-version = "0.1.2"
+version = "0.1.3"
 description = "Local voice assistant: llama.cpp, Whisper and Piper, all on your computer"
 readme = "README.md"
 requires-python = ">=3.11"

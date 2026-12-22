@@ -501,3 +501,22 @@ def test_missing_custom_model_does_not_offer_a_download(tmp_path, monkeypatch):
     code, out, _, _ = _run_missing_model(tmp_path, monkeypatch, ["s"], config_text=text)
     assert code == 2
     assert any("No encuentro el modelo" in line for line in out)
+
+
+def test_live_session_warns_before_offering_the_language_model(tmp_path, monkeypatch):
+    monkeypatch.setattr(models, "in_ram", lambda folder, *a: True)
+    monkeypatch.setattr(models, "ensure_llm", lambda *a, **k: (_ for _ in ()).throw(AssertionError))
+    _code, out, _server, _ = _run_missing_model(tmp_path, monkeypatch, ["n"])
+    warning = next(i for i, line in enumerate(out) if "RAM" in line)
+    offer = next(i for i, line in enumerate(out) if "huggingface.co" in line)
+    assert warning < offer
+
+
+def test_live_session_warns_before_offering_the_voice_models(tmp_path, monkeypatch):
+    _no_audio_problem(monkeypatch)
+    monkeypatch.setattr(models, "in_ram", lambda folder, *a: True)
+    monkeypatch.setattr(models, "whisper_ready", lambda *a, **k: False)
+    monkeypatch.setattr(models, "voice_ready", lambda *a, **k: False)
+    _forbid_downloads(monkeypatch)
+    _code, out = _run_voice(tmp_path, monkeypatch, ["n"])
+    assert any("RAM" in line for line in out)

@@ -121,7 +121,9 @@ def test_transient_audio_error_continues_but_repeated_errors_stop():
     assert "sin micro" in printed
 
 
-def test_transcription_failure_does_not_stop_listening():
+def test_transcription_failure_does_not_stop_listening(tmp_path, monkeypatch):
+    monkeypatch.setenv("ASISTENTE_HOME", str(tmp_path))
+
     class Broken(STT):
         def transcribe(self, audio):
             self.calls += 1
@@ -133,6 +135,8 @@ def test_transcription_failure_does_not_stop_listening():
     stt = Broken(["oye naranjos qué hora es"])
     run_listen(agent, Mic([_SPEECH, _SPEECH]), stt, Voice(), Out(), "oye naranjos", printed.append)
     assert agent.heard == ["qué hora es"]
+    assert any("errores.log" in line for line in printed)  # says where the details are
+    assert "RuntimeError: boom" in (tmp_path / "errores.log").read_text(encoding="utf-8")
 
 
 def test_status_line_is_shown_when_sleeping():

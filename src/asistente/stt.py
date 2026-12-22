@@ -3,13 +3,23 @@
 
 from __future__ import annotations
 
+import os
 import re
+import traceback
 import unicodedata
 from collections.abc import Sequence
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+
+from asistente.paths import data_dir
+from asistente.redact import redact
+
+# Local log of transcription failures (the loops only say "could not transcribe").
+FAILURE_LOG = "errores.log"
+MAX_LOG_BYTES = 1_000_000  # past this the log starts over
 
 # Whisper invents these on silence or noise. Matched against accent-free, lowercase text.
 _PHANTOMS = [
@@ -79,3 +89,27 @@ class Transcriber:
             if getattr(seg, "no_speech_prob", 0.0) <= _MAX_NO_SPEECH_PROB
         )
         return clean_transcript(" ".join(kept), self._prompt)
+
+
+def log_failure(where: str) -> Path | None:
+    """Append the exception being handled, redacted, to the error log. None if it can't."""
+    path = data_dir() / FAILURE_LOG
+    entry = f"{datetime.now().isoformat(timespec='seconds')} {where}\n{traceback.format_exc()}\n"
+    try:
+        too_big = path.is_file() and path.stat().st_size > MAX_LOG_BYTES
+        fd = os.open(
+            path, os.O_WRONLY | os.O_CREAT | (os.O_TRUNC if too_big else os.O_APPEND), 0o600
+        )
+        with os.fdopen(fd, "w", encoding="utf-8") as log:
+            log.write(redact(entry))
+    except OSError:
+        return None
+    return path
+
+
+def failure_message(where: str) -> str:
+    """What the loops print when Whisper fails: the error goes to the log, its path to the user."""
+    path = log_failure(where)
+    if path is None:
+        return "No he podido transcribir el audio."
+    return f"No he podido transcribir el audio (detalles en {path})."

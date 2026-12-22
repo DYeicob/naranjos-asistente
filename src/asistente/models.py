@@ -108,6 +108,94 @@ SPEAKER_CREDIT = (
 )
 
 
+_MOUNTINFO = Path("/proc/self/mountinfo")
+_MEMINFO = Path("/proc/meminfo")
+_RAM_MARGIN = 2 * 1024**3  # left for the desktop and for running the model
+_RAM_FS = {"tmpfs", "ramfs"}
+
+
+def _mounts(mountinfo: Path) -> list[tuple[str, str, str]]:
+    """(mount point, filesystem type, super options) of every mount, from /proc mountinfo."""
+    mounts = []
+    for line in mountinfo.read_text(encoding="utf-8").splitlines():
+        head, sep, tail = line.partition(" - ")
+        fields, rest = head.split(), tail.split()
+        if sep and len(fields) >= 5 and len(rest) >= 2:
+            point = fields[4].replace("\\040", " ")
+            mounts.append((point, rest[0], rest[2] if len(rest) > 2 else ""))
+    return mounts
+
+
+def _mount_of(path: str, mounts: list[tuple[str, str, str]]) -> tuple[str, str, str] | None:
+    """The mount holding ``path``: the longest mount point that is ``path`` or a parent of it."""
+    best = None
+    for mount in mounts:
+        point = mount[0]
+        inside = path == point or path.startswith(point.rstrip("/") + "/")
+        if inside and (best is None or len(point) >= len(best[0])):
+            best = mount
+    return best
+
+
+def in_ram(folder: Path, mountinfo: Path | None = None) -> bool:
+    """True if ``folder`` is stored in memory (tmpfs, or an overlay written to tmpfs: live ISO)."""
+    try:
+        mounts = _mounts(mountinfo or _MOUNTINFO)
+    except OSError:
+        return False  # no /proc: Windows or macOS
+    mount = _mount_of(str(folder.resolve()), mounts)
+    if mount is None:
+        return False
+    if mount[1] in _RAM_FS:
+        return True
+    if mount[1] != "overlay":
+        return False
+    options = dict(o.partition("=")[::2] for o in mount[2].split(","))
+    upper = options.get("upperdir")
+    if not upper:
+        return False  # read-only overlay
+    holder = _mount_of(upper, mounts)
+    # An upper layer hidden under the overlay itself (mounted before switch_root): assume RAM.
+    return holder is None or holder == mount or holder[1] in _RAM_FS
+
+
+def _ram_available() -> int:
+    for line in _MEMINFO.read_text(encoding="utf-8").splitlines():
+        if line.startswith("MemAvailable:"):
+            return int(line.split()[1]) * 1024
+    return 0
+
+
+def ram_warning(folder: Path) -> str:
+    """A note to show before offering a download in a live session, or ''."""
+    if not in_ram(folder):
+        return ""
+    return (
+        "Ojo: esta sesión guarda los datos en la memoria (RAM), no en el disco (sesión en vivo). "
+        "Lo que descargues ocupa RAM y se pierde al apagar."
+    )
+
+
+def _require_space(folder: Path, missing: int) -> None:
+    """Refuse a download that would leave less than the margin free (a live session is in RAM)."""
+    folder.mkdir(parents=True, exist_ok=True)
+    if in_ram(folder):
+        try:
+            free = min(shutil.disk_usage(folder).free, _ram_available())
+        except (OSError, ValueError):
+            free = 0
+        if free < missing + _RAM_MARGIN:
+            raise ModelError(
+                "Esta sesión guarda los modelos en la RAM y no quedaría memoria para el sistema: "
+                f"hacen falta unos {(missing + _RAM_MARGIN) / 1e9:.1f} GB de RAM libre y hay "
+                f"{free / 1e9:.1f}. Instala el sistema en el disco o usa un equipo con más memoria."
+            )
+        return
+    if shutil.disk_usage(folder).free < missing + _DISK_MARGIN:
+        need = (missing + _DISK_MARGIN) / 1e9
+        raise ModelError(f"Hacen falta unos {need:.1f} GB libres en {folder} para el modelo.")
+
+
 def _sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -215,6 +303,8 @@ def ensure_voice(name: str, models_dir: Path, client: httpx.Client | None = None
         raise ModelError(f"No conozco la voz «{name}».")
     model_path = models_dir / spec.url_model.rsplit("/", 1)[-1]
     config_path = models_dir / spec.url_config.rsplit("/", 1)[-1]
+    if not model_path.exists():
+        _require_space(models_dir, spec.size_mb * 1024 * 1024)
     ensure_file(
         spec.url_config, config_path, spec.sha256_config, max_bytes=1024 * 1024, client=client
     )
@@ -234,6 +324,8 @@ def speaker_ready(models_dir: Path) -> bool:
 
 def ensure_speaker(models_dir: Path, client: httpx.Client | None = None) -> Path:
     """Download (if needed) the speaker model and return its path."""
+    if not speaker_path(models_dir).exists():
+        _require_space(models_dir, SPEAKER_MODEL.size_mb * 1024 * 1024)
     return ensure_file(
         SPEAKER_MODEL.url,
         speaker_path(models_dir),
@@ -258,12 +350,7 @@ def ensure_llm(
     part = path.with_name(path.name + ".part")
     have = part.stat().st_size if part.exists() else 0
     if not path.exists():
-        missing = LLM_MODEL.size_bytes - have
-        if shutil.disk_usage(path.parent).free < missing + _DISK_MARGIN:
-            need = (missing + _DISK_MARGIN) / 1e9
-            raise ModelError(
-                f"Hacen falta unos {need:.1f} GB libres en {path.parent} para el modelo."
-            )
+        _require_space(path.parent, LLM_MODEL.size_bytes - have)
     return ensure_file(
         LLM_MODEL.url,
         path,
@@ -281,6 +368,8 @@ def ensure_whisper(name: str, models_dir: Path) -> Path:
     if revision is None:
         raise ModelError(f"No conozco el modelo Whisper «{name}».")
     target = models_dir / f"whisper-{name}"
+    if not whisper_ready(name, models_dir):
+        _require_space(models_dir, _WHISPER_SIZE_MB.get(name, 0) * 1024 * 1024)
     try:
         snapshot_download(
             repo_id=f"Systran/faster-whisper-{name}",

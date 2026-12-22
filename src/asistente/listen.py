@@ -14,6 +14,7 @@ from typing import Any
 
 from asistente.audio import AudioError
 from asistente.confirm import parse_answer
+from asistente.stt import failure_message
 from asistente.voice_cli import NOT_HEARD, owner_check, speak
 from asistente.wake import split_wake
 
@@ -140,5 +141,5 @@ class _Loop:
         try:
             return str(self.transcriber.transcribe(audio)).strip(), audio
         except Exception:  # noqa: BLE001 - a model failure must not end the session
-            self.print("No he podido transcribir el audio.")
+            self.print(failure_message("transcribir (--escucha)"))
             return "", audio

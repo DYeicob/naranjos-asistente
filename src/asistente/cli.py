@@ -124,6 +124,9 @@ def _start_server(
     except ServerError as exc:
         print_fn(str(exc))
         return None
+    warning = models.ram_warning(models_dir)
+    if warning:
+        print_fn(warning)
     print_fn("Me falta el modelo de lenguaje. " + models.describe_download("llm", ""))
     if not ask_yes(input_fn):
         print_fn("Sin el modelo no puedo contestar. Vuelve a abrirme cuando quieras bajarlo.")

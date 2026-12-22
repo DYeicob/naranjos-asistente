@@ -24,6 +24,8 @@ Lo que sigue siendo posible o no se ha podido comprobar, de más a menos importa
    (`llama-server.log`) no guarda el texto de las preguntas con la configuración por defecto
    (comprobado en una prueba real: solo tiempos y estados); si algún día subes su verbosidad, sí lo
    haría, y ese texto no pasa por `redact()`.
+   `errores.log` (fallos de Whisper) solo guarda la traza del error, pasada por `redact()`, nunca el
+   audio ni lo transcrito; pasado 1 MB empieza de nuevo.
 6. **El llavero en NaranjOS.** Sin Secret Service (GNOME Keyring o KWallet), `keyring` no puede
    guardar la clave de OpenRouter. Con el backend local no hace falta.
 

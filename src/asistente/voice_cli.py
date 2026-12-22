@@ -14,7 +14,7 @@ from asistente.config import Config
 from asistente.models import ModelError
 from asistente.paths import data_dir
 from asistente.speaker import Embedder, SpeakerCheck, SpeakerError, load_profile
-from asistente.stt import Transcriber
+from asistente.stt import Transcriber, failure_message
 from asistente.tts import TTSError, Voice
 
 _QUIT = {"q", "salir"}
@@ -65,7 +65,7 @@ def run_voice(
         try:
             text = transcriber.transcribe(audio)
         except Exception:  # noqa: BLE001 - a model failure must not end the session
-            print_fn("No he podido transcribir el audio.")
+            print_fn(failure_message("transcribir (--voz)"))
             continue
         if not text.strip():
             print_fn(NOT_HEARD)
@@ -126,6 +126,9 @@ def build_voice_deps(
     if not models.voice_ready(voice_name, models_dir):
         missing.append(models.describe_download("voice", voice_name))
     if missing:
+        warning = models.ram_warning(models_dir)
+        if warning:
+            missing.insert(0, warning)
         for line in missing:
             print_fn(line)
         if not ask_yes(input_fn):
@@ -186,6 +189,9 @@ def build_enroll_deps(
         return None
     models_dir = data_dir() / "models"
     if not models.speaker_ready(models_dir):
+        warning = models.ram_warning(models_dir)
+        if warning:
+            print_fn(warning)
         print_fn(models.describe_download("speaker", ""))
         if not ask_yes(input_fn):
             print_fn("Sin ese modelo no puedo reconocer tu voz.")

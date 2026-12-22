@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from asistente.stt import Transcriber, clean_transcript
+from asistente.stt import FAILURE_LOG, MAX_LOG_BYTES, Transcriber, clean_transcript, log_failure
 
 
 @pytest.mark.parametrize(
@@ -131,3 +131,39 @@ class EchoModel(FakeModel):
 def test_transcriber_drops_the_extended_hint_if_whisper_echoes_it_back():
     t = Transcriber("ruta", model=EchoModel([]), hint_words=["Campus"])
     assert t.transcribe(np.zeros(1600, np.float32)) == ""
+
+
+def _fail(message):
+    try:
+        raise RuntimeError(message)
+    except RuntimeError:
+        return log_failure("transcribir")
+
+
+def test_failure_log_keeps_the_error_redacted_and_private(tmp_path, monkeypatch):
+    monkeypatch.setenv("ASISTENTE_HOME", str(tmp_path))
+    path = _fail("modelo roto con la tarjeta 4111 1111 1111 1111")
+    assert path == tmp_path / FAILURE_LOG
+    text = path.read_text(encoding="utf-8")
+    assert "transcribir" in text and "RuntimeError: modelo roto" in text
+    assert "Traceback" in text  # the whole trace, not only the message
+    assert "4111" not in text and "[oculto]" in text
+    assert path.stat().st_mode & 0o777 == 0o600
+
+
+def test_failure_log_appends_and_starts_over_when_too_big(tmp_path, monkeypatch):
+    monkeypatch.setenv("ASISTENTE_HOME", str(tmp_path))
+    _fail("primero")
+    _fail("segundo")
+    text = (tmp_path / FAILURE_LOG).read_text(encoding="utf-8")
+    assert "primero" in text and "segundo" in text
+    (tmp_path / FAILURE_LOG).write_text("x" * (MAX_LOG_BYTES + 1), encoding="utf-8")
+    _fail("tercero")
+    text = (tmp_path / FAILURE_LOG).read_text(encoding="utf-8")
+    assert "tercero" in text and "x" * 100 not in text
+
+
+def test_failure_log_that_cannot_be_written_returns_none(tmp_path, monkeypatch):
+    monkeypatch.setenv("ASISTENTE_HOME", str(tmp_path))
+    (tmp_path / FAILURE_LOG).mkdir()  # a folder where the file should be
+    assert _fail("da igual") is None

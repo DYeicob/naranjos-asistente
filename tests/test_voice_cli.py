@@ -258,3 +258,13 @@ def test_an_unusable_voice_print_counts_as_no_profile():
             raise SpeakerError("no encaja")
 
     assert owner_check(Mismatch(), np.ones(10)) is None
+
+
+def test_transcription_failure_is_logged_and_the_loop_continues(tmp_path, monkeypatch):
+    monkeypatch.setenv("ASISTENTE_HOME", str(tmp_path))
+    rig = Rig(heard=[AUDIO])
+    rig.transcribe = lambda audio: (_ for _ in ()).throw(RuntimeError("boom"))
+    assert rig.run(["", "q"]) == 0
+    assert any("No he podido transcribir" in line and "errores.log" in line for line in rig.out)
+    assert "RuntimeError: boom" in (tmp_path / "errores.log").read_text(encoding="utf-8")
+    assert "reply" not in rig.events

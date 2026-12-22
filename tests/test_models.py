@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 import hashlib
+from pathlib import Path
 
 import httpx
 import pytest
@@ -337,3 +338,120 @@ def test_ensure_llm_refuses_when_the_disk_is_too_full(tmp_path, monkeypatch):
     with pytest.raises(ModelError, match="libres"):
         models.ensure_llm(tmp_path, client=_client(_serving(seen=seen)))
     assert seen == []
+
+
+# --- free space before the voice downloads ------------------------------------------------
+
+
+def _full_disk(monkeypatch):
+    import shutil
+
+    monkeypatch.setattr(shutil, "disk_usage", lambda p: shutil._ntuple_diskusage(10, 10, 5))
+
+
+def test_ensure_whisper_refuses_when_the_disk_is_too_full(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(models, "snapshot_download", lambda **kw: calls.append(kw))
+    _full_disk(monkeypatch)
+    with pytest.raises(ModelError, match="libres"):
+        models.ensure_whisper("small", tmp_path)
+    assert calls == []
+
+
+def test_ensure_whisper_already_there_needs_no_free_space(tmp_path, monkeypatch):
+    (tmp_path / "whisper-small").mkdir()
+    (tmp_path / "whisper-small" / "model.bin").write_bytes(b"x")
+    monkeypatch.setattr(models, "snapshot_download", lambda **kw: str(kw["local_dir"]))
+    _full_disk(monkeypatch)
+    assert models.ensure_whisper("small", tmp_path) == tmp_path / "whisper-small"
+
+
+def test_ensure_voice_refuses_when_the_disk_is_too_full(tmp_path, monkeypatch):
+    seen = []
+    _full_disk(monkeypatch)
+    with pytest.raises(ModelError, match="libres"):
+        models.ensure_voice(models.DEFAULT_VOICE, tmp_path, client=_client(_serving(seen=seen)))
+    assert seen == []
+
+
+def test_ensure_speaker_refuses_when_the_disk_is_too_full(tmp_path, monkeypatch):
+    seen = []
+    _full_disk(monkeypatch)
+    with pytest.raises(ModelError, match="libres"):
+        models.ensure_speaker(tmp_path, client=_client(_serving(seen=seen)))
+    assert seen == []
+
+
+# --- live sessions: the data folder lives in RAM ------------------------------------------
+
+_DISK = "34 2 0:30 /@ / rw,noatime shared:1 - btrfs /dev/nvme0n1p6 rw,subvol=/@\n"
+_RUN = "33 34 0:29 / /run rw,nosuid shared:12 - tmpfs run rw,mode=755\n"
+
+
+def _mountinfo(tmp_path, text):
+    path = tmp_path / "mountinfo"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_in_ram_is_false_on_a_disk(tmp_path):
+    assert models.in_ram(Path("/home/u/.local/share"), _mountinfo(tmp_path, _RUN + _DISK)) is False
+
+
+def test_in_ram_on_a_tmpfs_mount(tmp_path):
+    home = "40 34 0:40 / /home rw - tmpfs vivo rw,size=75%\n"
+    info = _mountinfo(tmp_path, _DISK + home)
+    assert models.in_ram(Path("/home/u/.local/share"), info) is True
+    assert models.in_ram(Path("/homework"), info) is False  # a prefix is not a parent
+
+
+def test_in_ram_on_an_overlay_whose_upper_layer_is_in_tmpfs(tmp_path):
+    root = "50 1 0:50 / / rw - overlay overlay rw,lowerdir=/sfs,upperdir=/run/vivo/up,workdir=/run/vivo/w\n"
+    assert models.in_ram(Path("/home/naranjos"), _mountinfo(tmp_path, _RUN + root)) is True
+
+
+def test_in_ram_on_an_overlay_whose_upper_layer_is_hidden(tmp_path):
+    root = "50 1 0:50 / / rw - overlay overlay rw,lowerdir=/sfs,upperdir=/vivo/up,workdir=/vivo/w\n"
+    assert models.in_ram(Path("/home/naranjos"), _mountinfo(tmp_path, root)) is True  # can't tell
+
+
+def test_in_ram_on_an_overlay_whose_upper_layer_is_on_disk(tmp_path):
+    data = "60 34 0:60 / /var/lib/c rw - overlay overlay rw,lowerdir=/a,upperdir=/srv/up,workdir=/srv/w\n"
+    assert models.in_ram(Path("/var/lib/c/x"), _mountinfo(tmp_path, _DISK + data)) is False
+
+
+def test_in_ram_without_mountinfo_is_false(tmp_path):
+    assert models.in_ram(Path("/home/u"), tmp_path / "no-existe") is False  # Windows, macOS
+
+
+def _live(monkeypatch, tmp_path, available_bytes):
+    import shutil
+
+    meminfo = tmp_path / "meminfo"
+    meminfo.write_text(f"MemTotal: 8000000 kB\nMemAvailable: {available_bytes // 1024} kB\n")
+    monkeypatch.setattr(models, "in_ram", lambda folder, *a: True)
+    monkeypatch.setattr(models, "_MEMINFO", meminfo)
+    big = 10**12
+    monkeypatch.setattr(shutil, "disk_usage", lambda p: shutil._ntuple_diskusage(big, 0, big))
+
+
+def test_live_session_download_needs_free_ram_for_the_system(tmp_path, monkeypatch):
+    _live(monkeypatch, tmp_path, available_bytes=6 * 1024**3)  # a VM with 8 GB
+    spec = models.LlmSpec(url="https://example.test/g.gguf", sha256=GOOD, size_bytes=5 * 1024**3)
+    monkeypatch.setattr(models, "LLM_MODEL", spec)
+    with pytest.raises(ModelError, match="RAM"):
+        models.ensure_llm(tmp_path / "models", client=_client(_serving()))
+
+
+def test_live_session_download_goes_ahead_with_enough_ram(tmp_path, monkeypatch):
+    _live(monkeypatch, tmp_path, available_bytes=20 * 1024**3)
+    spec = models.LlmSpec(url="https://example.test/g.gguf", sha256=GOOD, size_bytes=len(PAYLOAD))
+    monkeypatch.setattr(models, "LLM_MODEL", spec)
+    assert models.ensure_llm(tmp_path / "models", client=_client(_serving())).exists()
+
+
+def test_ram_warning_only_in_a_live_session(tmp_path, monkeypatch):
+    monkeypatch.setattr(models, "in_ram", lambda folder, *a: False)
+    assert models.ram_warning(tmp_path) == ""
+    monkeypatch.setattr(models, "in_ram", lambda folder, *a: True)
+    assert "RAM" in models.ram_warning(tmp_path) and "apagar" in models.ram_warning(tmp_path)

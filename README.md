@@ -34,7 +34,7 @@ Necesitas Python 3.11 a 3.14 y unos 6 GB libres para los modelos. En Mac, solo c
    (cada uno lo deja en su propio entorno, sin tocar el resto de tu Python):
 
    ```bash
-   pipx install "naranjos-asistente @ https://github.com/DYeicob/naranjos-asistente/archive/refs/tags/v0.1.2.tar.gz"
+   pipx install "naranjos-asistente @ https://github.com/DYeicob/naranjos-asistente/archive/refs/tags/v0.1.3.tar.gz"
    ```
 
    o lo mismo con `uv tool install`. pipx baja el código de esa versión desde GitHub y lo prepara
@@ -144,6 +144,13 @@ El asistente arranca `llama-server` (solo en 127.0.0.1) si no hay ya uno
 contestando, y lo para al salir; uno que ya estuviera en marcha no lo toca. Su salida va a
 `llama-server.log` en la carpeta de datos. `backend = "ollama"` sigue valiendo: es lo mismo que
 `"local"` pero con el puerto de Ollama (11434).
+
+Si Whisper no puede transcribir lo que dices, el asistente lo dice y apunta el error completo
+(redactado) en `errores.log`, en la misma carpeta. El audio y lo que dijiste no se guardan.
+
+Antes de descargar un modelo comprueba que cabe. En una sesión en vivo (la ISO de NaranjOS sin
+instalar), la carpeta de datos está en la RAM: lo avisa antes de preguntar y solo descarga si,
+además del modelo, quedan unos 2 GB de memoria libres para el sistema.
 
 Con OpenRouter, la clave va en el llavero del sistema (nunca en archivos; en Windows es el
 Administrador de credenciales, en Linux el llavero de GNOME/KDE vía Secret Service):
