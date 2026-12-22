@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 import hashlib
+import sys
 from pathlib import Path
 
 import httpx
@@ -394,10 +395,12 @@ def _mountinfo(tmp_path, text):
     return path
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="mountinfo paths are Linux paths")
 def test_in_ram_is_false_on_a_disk(tmp_path):
     assert models.in_ram(Path("/home/u/.local/share"), _mountinfo(tmp_path, _RUN + _DISK)) is False
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="mountinfo paths are Linux paths")
 def test_in_ram_on_a_tmpfs_mount(tmp_path):
     home = "40 34 0:40 / /home rw - tmpfs vivo rw,size=75%\n"
     info = _mountinfo(tmp_path, _DISK + home)
@@ -405,16 +408,19 @@ def test_in_ram_on_a_tmpfs_mount(tmp_path):
     assert models.in_ram(Path("/homework"), info) is False  # a prefix is not a parent
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="mountinfo paths are Linux paths")
 def test_in_ram_on_an_overlay_whose_upper_layer_is_in_tmpfs(tmp_path):
     root = "50 1 0:50 / / rw - overlay overlay rw,lowerdir=/sfs,upperdir=/run/vivo/up,workdir=/run/vivo/w\n"
     assert models.in_ram(Path("/home/naranjos"), _mountinfo(tmp_path, _RUN + root)) is True
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="mountinfo paths are Linux paths")
 def test_in_ram_on_an_overlay_whose_upper_layer_is_hidden(tmp_path):
     root = "50 1 0:50 / / rw - overlay overlay rw,lowerdir=/sfs,upperdir=/vivo/up,workdir=/vivo/w\n"
     assert models.in_ram(Path("/home/naranjos"), _mountinfo(tmp_path, root)) is True  # can't tell
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="mountinfo paths are Linux paths")
 def test_in_ram_on_an_overlay_whose_upper_layer_is_on_disk(tmp_path):
     data = "60 34 0:60 / /var/lib/c rw - overlay overlay rw,lowerdir=/a,upperdir=/srv/up,workdir=/srv/w\n"
     assert models.in_ram(Path("/var/lib/c/x"), _mountinfo(tmp_path, _DISK + data)) is False

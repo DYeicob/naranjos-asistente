@@ -19,7 +19,7 @@ from asistente.models import DEFAULT_VOICE, LLM_NAME, VOICES, llm_path
 from asistente.paths import data_dir
 from asistente.server import ServerSettings
 from asistente.tools.abrir_web import validate_url
-from asistente.wake import DEFAULT_WAKE, comparable
+from asistente.wake import DEFAULT_WAKES, comparable
 
 KEYRING_SERVICE = "asistente"
 _BASE_URLS = {
@@ -43,7 +43,7 @@ class VozConfig:
     input_device: int | str | None = None
     output_device: int | str | None = None
     silence_seconds: float = 1.5
-    wake_phrase: str = DEFAULT_WAKE
+    wake_phrases: tuple[str, ...] = DEFAULT_WAKES
     owner_threshold: float = 0.5
 
 
@@ -158,7 +158,7 @@ def _load_voz(table: object) -> VozConfig:
         input_device=_device(table, "input_device"),
         output_device=_device(table, "output_device"),
         silence_seconds=_silence_seconds(table),
-        wake_phrase=_wake_phrase(table),
+        wake_phrases=_wake_phrases(table),
         owner_threshold=_owner_threshold(table),
     )
 
@@ -170,8 +170,19 @@ def _owner_threshold(table: dict) -> float:
     return float(value)
 
 
-def _wake_phrase(table: dict) -> str:
-    value = table.get("palabra_activacion", DEFAULT_WAKE)
+def _wake_phrases(table: dict) -> tuple[str, ...]:
+    """The phrases that wake the assistant: one, a list, or (if absent) the Savia defaults."""
+    if "palabra_activacion" not in table:
+        return DEFAULT_WAKES
+    value = table["palabra_activacion"]
+    values = value if isinstance(value, list) else [value]
+    phrases = tuple(_wake_phrase(v) for v in values)
+    if not phrases:
+        raise ConfigError("[voz] palabra_activacion no puede ser una lista vacía")
+    return phrases
+
+
+def _wake_phrase(value: object) -> str:
     phrase = " ".join(value.lower().split()) if isinstance(value, str) else ""
     if (
         not (2 <= len(phrase) <= 40)

@@ -26,9 +26,11 @@ class STT:
     def __init__(self, texts):
         self.texts = list(texts)
         self.calls = 0
+        self.languages = []
 
-    def transcribe(self, audio):
+    def transcribe(self, audio, language="es"):
         self.calls += 1
+        self.languages.append(language)
         return self.texts.pop(0)
 
 
@@ -63,7 +65,7 @@ class Out:
 def _run(mic_script, texts, agent=None, phrase="oye naranjos"):
     agent = agent or Agent()
     stt, out, printed = STT(texts), Out(), []
-    code = run_listen(agent, Mic(mic_script), stt, Voice(), out, phrase, printed.append)
+    code = run_listen(agent, Mic(mic_script), stt, Voice(), out, (phrase,), printed.append)
     return code, agent, stt, out, printed
 
 
@@ -133,7 +135,9 @@ def test_transcription_failure_does_not_stop_listening(tmp_path, monkeypatch):
 
     agent, printed = Agent(), []
     stt = Broken(["oye naranjos qué hora es"])
-    run_listen(agent, Mic([_SPEECH, _SPEECH]), stt, Voice(), Out(), "oye naranjos", printed.append)
+    run_listen(
+        agent, Mic([_SPEECH, _SPEECH]), stt, Voice(), Out(), ("oye naranjos",), printed.append
+    )
     assert agent.heard == ["qué hora es"]
     assert any("errores.log" in line for line in printed)  # says where the details are
     assert "RuntimeError: boom" in (tmp_path / "errores.log").read_text(encoding="utf-8")
@@ -161,7 +165,7 @@ def test_listen_checks_the_voice_of_the_utterance_that_carries_the_command():
         STT(["oye naranjos abre campus"]),
         Voice(),
         Out(),
-        "oye naranjos",
+        ("oye naranjos",),
         print,
         speaker=owner,
     )
@@ -177,7 +181,7 @@ def test_listen_two_part_command_checks_the_second_utterance():
         STT(["oye naranjos", "abre campus"]),
         Voice(),
         Out(),
-        "oye naranjos",
+        ("oye naranjos",),
         print,
         speaker=owner,
     )
@@ -244,3 +248,49 @@ def test_shows_what_it_heard_when_an_answer_cancels():
         [_SPEECH, _SPEECH], ["oye naranjos abre x", "y qué hacemos mañana"], agent
     )
     assert "Tú: y qué hacemos mañana" in printed
+
+
+def _run_savia(mic_script, texts):
+    from asistente.wake import DEFAULT_WAKES
+
+    agent, stt, printed = Agent(), STT(texts), []
+    run_listen(agent, Mic(mic_script), stt, Voice(), Out(), DEFAULT_WAKES, printed.append)
+    return agent, stt, printed
+
+
+def test_an_english_wake_phrase_is_found_in_a_second_english_pass():
+    # Whisper in Spanish mangles "hey Savia"; the same audio, in English, has it.
+    agent, stt, _ = _run_savia(
+        [_SPEECH], ["Es a vía, guat taim is it", "Hey Savia, what time is it?"]
+    )
+    assert stt.languages == ["es", "en"]
+    assert agent.heard == ["what time is it?"]
+
+
+def test_no_english_pass_when_the_spanish_one_already_woke():
+    agent, stt, _ = _run_savia([_SPEECH], ["Oye Savia, qué hora es"])
+    assert stt.languages == ["es"]
+    assert agent.heard == ["qué hora es"]
+
+
+def test_spanish_only_phrases_need_no_english_pass():
+    agent, stt = Agent(), STT(["hola qué tal"])
+    run_listen(agent, Mic([_SPEECH]), stt, Voice(), Out(), ("oye zumo",), print)
+    assert stt.languages == ["es"]
+
+
+def test_speech_without_a_wake_phrase_in_either_language_is_ignored():
+    agent, stt, _ = _run_savia([_SPEECH], ["Fue una decisión sabia", "It was a wise decision"])
+    assert stt.languages == ["es", "en"]
+    assert agent.heard == []
+
+
+def test_the_command_after_an_english_wake_alone_is_heard_in_spanish():
+    agent, stt, _ = _run_savia([_SPEECH, _SPEECH], ["Güeik ap", "Wake up, Savia.", "qué hora es"])
+    assert stt.languages == ["es", "en", "es"]
+    assert agent.heard == ["qué hora es"]
+
+
+def test_sleeping_line_names_savia():
+    _, _, printed = _run_savia([], [])
+    assert "Oye Savia" in printed[0]

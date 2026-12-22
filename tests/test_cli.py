@@ -403,7 +403,7 @@ def test_version_flag_prints_the_version(capsys):
     with pytest.raises(SystemExit) as exc:
         main(["--version"])
     assert exc.value.code == 0
-    assert capsys.readouterr().out == f"naranjos-asistente {__version__}\n"  # also via -m
+    assert capsys.readouterr().out == f"Savia {__version__} (naranjos-asistente)\n"  # also via -m
 
 
 def test_runs_without_a_config_file(tmp_path, monkeypatch):
@@ -419,6 +419,7 @@ def test_runs_without_a_config_file(tmp_path, monkeypatch):
     )
     assert code == 0
     assert "Hola desde el modelo." in out
+    assert any(line.startswith("Savia lista.") for line in out)
 
 
 class _ServerWithoutModel(_FakeServer):

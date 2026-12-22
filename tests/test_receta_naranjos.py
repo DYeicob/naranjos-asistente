@@ -122,4 +122,7 @@ def test_rendered_pkgbuild_is_valid_bash_and_pins_everything(tmp_path):
         "/usr/share/naranjos/hypr/asistente.lua",
     ):
         assert f'"$pkgdir{installed}"' in text, installed
-    assert 'cp -r naranjos/av "$site/"' in text  # the stand-in for the left-out av wheel
+    assert 'cp -r naranjos/av "$site/"' in text
+    assert (
+        'ln -s naranjos-asistente "$pkgdir/usr/bin/savia"' in text
+    )  # the Savia alias  # the stand-in for the left-out av wheel

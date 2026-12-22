@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+import sys
 from types import SimpleNamespace
 
 import numpy as np
@@ -148,7 +149,8 @@ def test_failure_log_keeps_the_error_redacted_and_private(tmp_path, monkeypatch)
     assert "transcribir" in text and "RuntimeError: modelo roto" in text
     assert "Traceback" in text  # the whole trace, not only the message
     assert "4111" not in text and "[oculto]" in text
-    assert path.stat().st_mode & 0o777 == 0o600
+    if sys.platform != "win32":  # Windows has no POSIX file modes
+        assert path.stat().st_mode & 0o777 == 0o600
 
 
 def test_failure_log_appends_and_starts_over_when_too_big(tmp_path, monkeypatch):
@@ -167,3 +169,12 @@ def test_failure_log_that_cannot_be_written_returns_none(tmp_path, monkeypatch):
     monkeypatch.setenv("ASISTENTE_HOME", str(tmp_path))
     (tmp_path / FAILURE_LOG).mkdir()  # a folder where the file should be
     assert _fail("da igual") is None
+
+
+def test_english_pass_uses_english_and_an_english_hint():
+    model = FakeModel([" Hey Savia."])
+    text = Transcriber("ruta", model=model).transcribe(np.zeros(1600, np.float32), language="en")
+    kwargs = model.calls[0][1]
+    assert kwargs["language"] == "en"
+    assert "Hey Savia" in kwargs["initial_prompt"] and "Qué" not in kwargs["initial_prompt"]
+    assert text == "Hey Savia."

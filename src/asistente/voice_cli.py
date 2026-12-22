@@ -149,7 +149,7 @@ def build_voice_deps(
         ),
         transcriber=Transcriber(
             whisper_path,
-            hint_words=([cfg.voz.wake_phrase] if listening else []) + list(cfg.sites),
+            hint_words=(list(cfg.voz.wake_phrases) if listening else []) + list(cfg.sites),
         ),
         voice=Voice(voice_path),
         audio_out=AudioOut(device=cfg.voz.output_device),

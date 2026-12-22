@@ -48,9 +48,11 @@ def main(
 ) -> int:
     parser = argparse.ArgumentParser(
         prog="naranjos-asistente",
-        description="Asistente de voz local: texto por defecto, voz con --voz o --escucha.",
+        description="Savia, asistente de voz local: texto por defecto, voz con --voz o --escucha.",
     )
-    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    parser.add_argument(
+        "--version", action="version", version=f"Savia {__version__} (naranjos-asistente)"
+    )
     parser.add_argument("--config", type=Path, help="ruta de config.toml")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--voz", action="store_true", help="hablar con el micrófono (Enter)")
@@ -200,7 +202,7 @@ def _run(
                 deps.transcriber,
                 deps.voice,
                 deps.audio_out,
-                cfg.voz.wake_phrase,
+                cfg.voz.wake_phrases,
                 print_fn,
                 speaker=deps.speaker,
             )
@@ -215,7 +217,7 @@ def _run(
             speaker=deps.speaker,
         )
 
-    print_fn("Asistente listo. Escribe «salir» para terminar.")
+    print_fn("Savia lista. Escribe «salir» para terminar.")
     while True:
         try:
             text = input_fn("> ").strip()

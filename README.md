@@ -1,15 +1,15 @@
-# naranjos-asistente
+# Savia (naranjos-asistente)
 
-Asistente de voz para el ordenador que funciona **todo en local**: el modelo de lenguaje corre con
+**Savia** es un asistente de voz para el ordenador que funciona **todo en local**: el modelo de lenguaje corre con
 llama.cpp, la voz a texto con Whisper y el texto a voz con Piper. Nada de lo que dices sale de tu
 equipo (salvo que elijas el backend OpenRouter). Herramientas: hora, tiempo (Open-Meteo) y abrir una
-web. Modos: texto, voz con Enter (`--voz`), manos libres con «Oye naranjos» (`--escucha`) y alta de
+web. Modos: texto, voz con Enter (`--voz`), manos libres con «Oye Savia» (`--escucha`) y alta de
 tu voz (`--alta-voz`). Licencia **GPL-3.0-or-later** (ver `LICENSE` y `NOTICE`).
 
 ## En NaranjOS
 
 Viene instalado (paquete `naranjos-asistente`). Pulsa **Super+A** o búscalo en el lanzador como
-«Asistente»; también vale la orden `naranjos-asistente` en la terminal (`--help` para ver los
+«Savia»; también valen las órdenes `savia` o `naranjos-asistente` en la terminal (`--help` para ver los
 modos). No escucha el micrófono si no se lo pides: `naranjos-asistente --escucha` activa el modo
 manos libres.
 
@@ -34,7 +34,7 @@ Necesitas Python 3.11 a 3.14 y unos 6 GB libres para los modelos. En Mac, solo c
    (cada uno lo deja en su propio entorno, sin tocar el resto de tu Python):
 
    ```bash
-   pipx install "naranjos-asistente @ https://github.com/DYeicob/naranjos-asistente/archive/refs/tags/v0.1.3.tar.gz"
+   pipx install "naranjos-asistente @ https://github.com/DYeicob/naranjos-asistente/archive/refs/tags/v0.1.4.tar.gz"
    ```
 
    o lo mismo con `uv tool install`. pipx baja el código de esa versión desde GitHub y lo prepara
@@ -192,14 +192,19 @@ output_device = "pipewire"
 naranjos-asistente --escucha
 ```
 
-El asistente se queda «durmiendo» hasta oír **«Oye naranjos»**. Puedes decirlo todo seguido
-(«Oye naranjos, ¿qué hora es?») o en dos partes: dices la palabra, contesta «¿Sí?» y entonces
+Savia se queda «durmiendo» hasta oír una frase de activación: **«Oye Savia»**, «Despierta,
+Savia», «Hey Savia» o «Wake up, Savia»; también con «naranjos» en lugar de «Savia» («Oye
+naranjos»). El nombre suelto no la despierta. Puedes decirlo todo seguido («Oye Savia, ¿qué hora
+es?») o en dos partes: dices la palabra, contesta «¿Sí?» y entonces
 das la orden. Cuando pregunta por una confirmación, el «sí» o el «no» se dicen sin repetir la
 palabra; cualquier otra cosa la cancela (sin pasar por el modelo), y si no contestas en unos
 10 s también se cancela. En pantalla se ve el estado: `[durmiendo]`, `Te escucho…`, `[pensando]`. Ctrl+C para
 salir. Whisper solo trabaja cuando el detector oye voz, así que en silencio apenas gasta CPU; con
-la tele o una conversación cerca gasta más. La palabra se cambia con
-`[voz] palabra_activacion = "..."` (2 a 40 letras). El modo Enter (`--voz`) sigue igual.
+la tele o una conversación cerca gasta más. Whisper escucha en español; si dices la frase en inglés, repite esa frase en una segunda
+pasada en inglés (solo mientras duerme y solo si tus frases incluyen «hey» o «wake up»). Las
+frases se cambian con `[voz] palabra_activacion = "..."` o con una lista
+(`["oye zumo", "hey zumo"]`, cada una de 2 a 40 letras): si pones la clave, valen solo las tuyas.
+El modo Enter (`--voz`) no usa frase de activación.
 
 ## Tu voz como llave
 

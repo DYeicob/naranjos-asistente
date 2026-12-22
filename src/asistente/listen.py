@@ -9,14 +9,14 @@ silent spells in a row (about 10 s) cancel it too.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from asistente.audio import AudioError
 from asistente.confirm import parse_answer
-from asistente.stt import failure_message
+from asistente.stt import failure_message, log_failure
 from asistente.voice_cli import NOT_HEARD, owner_check, speak
-from asistente.wake import split_wake
+from asistente.wake import ENGLISH_PREFIXES, split_any
 
 _MAX_AUDIO_ERRORS = 3
 _MAX_SILENCES_WHILE_WAITING = 2
@@ -29,11 +29,11 @@ def run_listen(
     transcriber: Any,
     voice: Any,
     audio_out: Any,
-    phrase: str,
+    phrases: Sequence[str],
     print_fn: Callable[[str], None] = print,
     speaker: Any = None,
 ) -> int:
-    loop = _Loop(agent, audio_in, transcriber, voice, audio_out, phrase, print_fn, speaker)
+    loop = _Loop(agent, audio_in, transcriber, voice, audio_out, phrases, print_fn, speaker)
     try:
         return loop.run()
     except KeyboardInterrupt:
@@ -48,14 +48,17 @@ class _Loop:
         transcriber: Any,
         voice: Any,
         audio_out: Any,
-        phrase: str,
+        phrases: Sequence[str],
         print_fn: Callable[[str], None],
         speaker: Any,
     ) -> None:
         self.agent, self.audio_in, self.transcriber = agent, audio_in, transcriber
-        self.voice, self.audio_out, self.phrase = voice, audio_out, phrase
+        self.voice, self.audio_out, self.phrases = voice, audio_out, tuple(phrases)
         self.print, self.speaker = print_fn, speaker
-        self.sleeping = f"[durmiendo] Di «{phrase.capitalize()}» para hablarme. Ctrl+C para salir."
+        # Whisper runs in Spanish; English phrases need a second, English pass on the same audio.
+        self.english = any(p.startswith(ENGLISH_PREFIXES) for p in self.phrases)
+        first = self.phrases[0].capitalize().replace("savia", "Savia") if self.phrases else ""
+        self.sleeping = f"[durmiendo] Di «{first}» para hablarme. Ctrl+C para salir."
         self.errors = 0
         self.silences = 0
 
@@ -73,7 +76,9 @@ class _Loop:
                 continue
             if not heard:
                 continue
-            command = split_wake(heard, self.phrase)
+            command = split_any(heard, self.phrases)
+            if command is None:
+                command = self._english_wake(audio)
             if command is None:
                 continue
             if not command:
@@ -89,12 +94,23 @@ class _Loop:
                 self._cancel("No me has contestado; lo cancelo.")
             return
         self.silences = 0
-        answer = split_wake(heard, self.phrase) or heard
+        answer = split_any(heard, self.phrases) or heard
         if parse_answer(answer) == "other":
             self.print(f"Tú: {heard}")
             self._cancel("Cancelado.")
             return
         self._reply(answer, audio)
+
+    def _english_wake(self, audio: Any) -> str | None:
+        """The command after an English wake phrase, from an English pass, or None."""
+        if not self.english:
+            return None
+        try:
+            heard = str(self.transcriber.transcribe(audio, language="en")).strip()
+        except Exception:  # noqa: BLE001 - a model failure must not end the session
+            log_failure("transcribir en inglés (--escucha)")
+            return None
+        return split_any(heard, self.phrases)
 
     def _ask_for_command(self) -> tuple[str, Any]:
         self.print("Te escucho…")

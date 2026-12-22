@@ -126,7 +126,7 @@ def render(pkgver: str, wheels: list[dict], tarball_url: str, tarball_sha256: st
 pkgname=naranjos-asistente
 pkgver={pkgver}
 pkgrel=1
-pkgdesc='Asistente de voz local de NaranjOS: llama.cpp, Whisper y Piper, todo en tu equipo'
+pkgdesc='Savia, el asistente de voz local de NaranjOS: llama.cpp, Whisper y Piper, todo en tu equipo'
 arch=('x86_64')
 url='https://github.com/DYeicob/naranjos-asistente'
 license=('GPL-3.0-or-later')
@@ -151,6 +151,7 @@ NARANJOS_WHEELS
   cp -r naranjos/av "$site/"
   python3 -I -m compileall -q -j 0 -s "$pkgdir" -p / "$site"
   install -Dm755 naranjos/naranjos-asistente "$pkgdir/usr/bin/naranjos-asistente"
+  ln -s naranjos-asistente "$pkgdir/usr/bin/savia"
   install -Dm644 naranjos/naranjos-asistente.desktop \\
     "$pkgdir/usr/share/applications/naranjos-asistente.desktop"
   install -Dm644 naranjos/naranjos-asistente.svg \\

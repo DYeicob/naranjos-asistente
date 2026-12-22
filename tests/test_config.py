@@ -169,10 +169,26 @@ def test_servidor_section_rejects_bad_values(tmp_path, line):
         load_config(_write(tmp_path, f'model = "m"\n[servidor]\n{line}\n'))
 
 
-def test_wake_phrase_default_and_custom(tmp_path):
-    assert load_config(_write(tmp_path, 'model = "m"\n')).voz.wake_phrase == "oye naranjos"
-    text = 'model = "m"\n[voz]\npalabra_activacion = "  Oye Zumo "\n'
-    assert load_config(_write(tmp_path, text)).voz.wake_phrase == "oye zumo"
+def test_wake_phrases_default_to_the_eight_savia_combinations(tmp_path):
+    from asistente.wake import DEFAULT_WAKES
+
+    assert load_config(_write(tmp_path, 'model = "m"\n')).voz.wake_phrases == DEFAULT_WAKES
+
+
+def test_a_single_custom_phrase_is_kept_as_it_is(tmp_path):
+    text = 'model = "m"\n[voz]\npalabra_activacion = "  Oye Naranjos "\n'
+    assert load_config(_write(tmp_path, text)).voz.wake_phrases == ("oye naranjos",)
+
+
+def test_a_list_of_phrases(tmp_path):
+    text = 'model = "m"\n[voz]\npalabra_activacion = ["Oye Zumo", "hey zumo"]\n'
+    assert load_config(_write(tmp_path, text)).voz.wake_phrases == ("oye zumo", "hey zumo")
+
+
+@pytest.mark.parametrize("value", ["[]", '["oye zumo", "a"]', '["oye zumo", 3]'])
+def test_wake_phrase_list_rejects_bad_values(tmp_path, value):
+    with pytest.raises(ConfigError, match="palabra_activacion"):
+        load_config(_write(tmp_path, f'model = "m"\n[voz]\npalabra_activacion = {value}\n'))
 
 
 @pytest.mark.parametrize("value", ['""', '"a"', "3", '"oye 123"', '"' + "x" * 41 + '"'])

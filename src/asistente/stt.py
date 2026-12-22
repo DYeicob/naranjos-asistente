@@ -32,8 +32,11 @@ _PHANTOMS = [
 
 # Vocabulary hint for Whisper: biases it towards the words this assistant is asked.
 INITIAL_PROMPT = (
-    "Asistente de voz. Qué hora es. Qué tiempo hace en Madrid. Abre example punto org. Sí. No."
+    "Oye Savia. Qué hora es. Qué tiempo hace en Madrid. Abre example punto org. Sí. No."
 )
+
+# Hint for the English pass that only looks for an English wake phrase.
+_ENGLISH_PROMPT = "Hey Savia. Wake up, Savia. Hey Naranjos."
 
 # Whisper's own estimate that a segment is not speech. Above this it is noise, not words.
 _MAX_NO_SPEECH_PROB = 0.6
@@ -75,13 +78,13 @@ class Transcriber:
             self._model = WhisperModel(self._model_path, device="cpu", compute_type="int8")
         return self._model
 
-    def transcribe(self, audio: np.ndarray) -> str:
+    def transcribe(self, audio: np.ndarray, language: str = "es") -> str:
         segments, _info = self._load().transcribe(
             audio,
-            language="es",
+            language=language,
             vad_filter=True,
             beam_size=5,
-            initial_prompt=self._prompt,
+            initial_prompt=self._prompt if language == "es" else _ENGLISH_PROMPT,
         )
         kept = (
             seg.text.strip()

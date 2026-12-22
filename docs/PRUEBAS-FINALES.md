@@ -87,11 +87,14 @@ PYTHONPATH=src uv run python -m asistente --escucha
 ```
 
 **Debe pasar:**
-- Sale `[durmiendo] Di «Oye naranjos» para hablarme.`
+- Sale `[durmiendo] Di «Oye Savia» para hablarme.`
 - Di «¿Qué hora es?» sin la palabra → no hace nada.
-- Di «Oye naranjos, ¿qué hora es?» → `Tú: ¿qué hora es?`, `[pensando]` y la hora en voz alta.
-- Di solo «Oye naranjos», espera al «¿Sí?» y di «¿Qué tiempo hace en Vigo?» → contesta.
-- Di «Oye naranjos, abre example punto org»; cuando pregunte, no contestes. **Debe** decir a los
+- Di «Oye Savia, ¿qué hora es?» → `Tú: ¿qué hora es?`, `[pensando]` y la hora en voz alta.
+- Di solo «Oye Savia», espera al «¿Sí?» y di «¿Qué tiempo hace en Vigo?» → contesta.
+- Cada una de las 8 frases despierta (dila sola y espera el «¿Sí?»): «Oye Savia», «Despierta,
+  Savia», «Hey Savia», «Wake up, Savia» y las mismas con «naranjos». Las inglesas pueden tardar
+  algo más (segunda pasada). «Fue una decisión sabia», «Savia» y «naranjos» sueltos **no** despiertan.
+- Di «Oye Savia, abre example punto org»; cuando pregunte, no contestes. **Debe** decir a los
   ~10 s «No me has contestado; lo cancelo.»
 - Repite la petición y contesta «¿y mañana qué hacemos?». **Debe** decir «Cancelado.» sin
   contestar a la pregunta.
@@ -129,7 +132,7 @@ persona. Si te rechaza mucho, prueba con el umbral 0.05 más bajo y dilo.
 
 ### 10. Acciones canceladas sin voz
 
-En `--escucha`, pide «Oye naranjos, abre example punto org» y contesta «no».
+En `--escucha`, pide «Oye Savia, abre example punto org» y contesta «no».
 **Debe pasar:** «Cancelado.» (cancelar nunca pide tu voz).
 
 ### 11. Web que no existe o navegador cerrado

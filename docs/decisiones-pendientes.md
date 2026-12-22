@@ -40,6 +40,8 @@ molesta, B o C se pueden añadir detrás de la misma función `split_wake`.
 ## 4. Palabra de activación por defecto: «oye naranjos» (elegida por ti)
 
 Al principio propuse «oye asistente»; el 2026-12-20 elegiste «oye naranjos», a juego con NaranjOS.
+**Actualizado el 2026-12-22:** el asistente se llama **Savia**. Por defecto valen 8 frases (prefijo
+«oye», «despierta», «hey» o «wake up» + «savia» o «naranjos»); «oye naranjos» sigue entre ellas.
 Whisper la recibe como pista de vocabulario para escribirla bien. La comparación tolera comas,
 tildes y una letra de diferencia («oye naranjo» vale; «oye naranja», con dos, no). Se cambia en
 `config.toml` con `[voz] palabra_activacion = "..."`.
